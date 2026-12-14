@@ -40,6 +40,8 @@ export function ExerciseThumbnail({
     ? colors.accent
     : colors.mediaPlate;
 
+  const isLocalUri = Boolean(url && !/^https?:\/\//i.test(url));
+
   return (
     <View
       style={[
@@ -48,9 +50,9 @@ export function ExerciseThumbnail({
         style,
       ]}
     >
-      {url && !selected ? (
+      {isLocalUri && !selected ? (
         <Image
-          source={{ uri: url }}
+          source={{ uri: url! }}
           style={styles.image}
           // `contain`, not `cover`: these are full-body figures, and cropping
           // one to a square tile reliably cuts off the head or the barbell.
