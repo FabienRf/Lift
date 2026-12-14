@@ -14,6 +14,16 @@
   </a>
 </p>
 
+> **ℹ️ À propos de ce dépôt**
+>
+> Ce projet est une **version modifiée** du projet original **[Lift par pawan67](https://github.com/pawan67/lift)**,
+> distribué sous licence GNU AGPL v3.0.
+>
+> - Le dépôt original : https://github.com/pawan67/lift
+> - Cette version contient des **modifications et améliorations personnelles** réalisées par FabienRf.
+> - L'ensemble du code dérivé reste distribué sous **GNU AGPL v3.0**.
+> - Aucun code n'est attribué à FabienRf s'il n'a pas été écrit par lui ; l'attribution originale à pawan67 est préservée.
+
 A local-first workout tracker in the spirit of Hevy. Everything works offline;
 an account is optional and only adds backup and cross-device sync — and the
 server behind that sync is this same repository, so you can run your own
