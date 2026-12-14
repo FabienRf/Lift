@@ -18,8 +18,8 @@
     "lint": "pnpm -r lint"
   },
   "dependencies": {
-    "expo": "~57.0.7",
-    "react": "19.2.3",
-    "react-native": "0.86.0"
+    "expo": "~59.0.0",
+    "react": "19.3.1",
+    "react-native": "0.89.0"
   }
 }
