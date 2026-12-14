@@ -585,13 +585,6 @@ export default function WorkoutScreen() {
             action={
               <View style={styles.emptyActions}>
                 <Button title="Create routine" fullWidth onPress={() => router.push('/routine/new')} />
-                <Button
-                  title="Import from another app"
-                  icon="download-outline"
-                  variant="secondary"
-                  fullWidth
-                  onPress={() => router.push('/import')}
-                />
               </View>
             }
           />

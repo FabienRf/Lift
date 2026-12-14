@@ -642,20 +642,9 @@ export default function EditWorkoutScreen() {
         {lostWrites > 0 && (
           /* The one place the screen admits it is not writing: the same
              banner, and the same reasoning, as the logging screen. */
-          <Pressable
-            onPress={() => router.push('/export')}
-            accessibilityRole="button"
-            accessibilityLabel={`Not saving. ${lostWrites} ${
-              lostWrites === 1 ? 'change' : 'changes'
-            } lost`}
-            accessibilityHint="Opens export, which still works"
-            style={({ pressed }) => [styles.writeFailure, pressed && styles.pressed]}
-          >
-            <Text variant="label" color="danger">
-              {`Not saving: ${lostWrites} ${lostWrites === 1 ? 'change' : 'changes'} lost`}
-            </Text>
-            <Ionicons name="chevron-forward" size={14} color={colors.danger} />
-          </Pressable>
+          <Text variant="label" color="danger" style={styles.writeFailure}>
+            {`Not saving: ${lostWrites} ${lostWrites === 1 ? 'change' : 'changes'} lost`}
+          </Text>
         )}
 
         {unchecked > 0 && (

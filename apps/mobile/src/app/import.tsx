@@ -1325,12 +1325,6 @@ function ImportResult({
         </Text>
       )}
 
-      {summary.queued > 0 && (
-        <Text variant="caption" color="textTertiary" style={styles.hint}>
-          {summary.queued.toLocaleString()} rows are queued for your account and will sync.
-        </Text>
-      )}
-
       {summary.personalRecords > 0 && (
         <Text variant="caption" color="textTertiary" style={styles.hint}>
           Records were awarded oldest first and dated to the day they were set, so your progress

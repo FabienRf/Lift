@@ -23,7 +23,6 @@ import {
   splitMeasure,
   useScrollEdge,
 } from '@/components/ui';
-import { StatsExplainer } from '@/features/ai/stats-explainer';
 import { pluralSessions, pluralSets } from '@/features/analytics/format';
 import {
   getMonthlyReport,
@@ -257,10 +256,6 @@ export default function MonthlyReportScreen() {
          * month before, because a monthly recap only means anything against the
          * ones either side of it. Nothing is recomputed for it.
          */}
-        {current && current.totals.workouts > 0 && (
-          <StatsExplainer subject="A month of my training, against the year around it." figures={explainFigures} />
-        )}
-
         {current && (
           <Button
             title="Share"

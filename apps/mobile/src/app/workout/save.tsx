@@ -39,8 +39,6 @@ import {
   type WorkoutSet,
 } from '@/db/schema';
 import { haptics } from '@/features/feedback/haptics';
-import { cancelRestNotification } from '@/features/notifications/rest';
-import { clearSessionNotice } from '@/features/notifications/live';
 import {
   applySessionToRoutine,
   diffSessionAgainstRoutine,
@@ -265,8 +263,6 @@ export default function SaveWorkoutScreen() {
         });
 
         useTimer.getState().stopRest();
-        void cancelRestNotification();
-        void clearSessionNotice();
         haptics.finished();
         router.replace({
           pathname: '/workout/summary/[id]',
@@ -303,8 +299,6 @@ export default function SaveWorkoutScreen() {
       try {
         await discardWorkout(workout.id);
         useTimer.getState().stopRest();
-        void cancelRestNotification();
-        void clearSessionNotice();
         haptics.destructive();
         router.replace('/(tabs)/workout');
       } catch {

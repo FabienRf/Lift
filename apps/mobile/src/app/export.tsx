@@ -120,11 +120,6 @@ export default function ExportScreen() {
       if (result.skipped > 0) {
         lines.push(`${result.skipped.toLocaleString()} rows were unreadable and left out.`);
       }
-      // `queued` is zero while signed out. The oplog entries are written either
-      // way, but with no account there is nothing to promise them to.
-      if (result.queued > 0) {
-        lines.push(`${result.queued.toLocaleString()} are queued for your account.`);
-      }
 
       void showAlert('Restore finished', lines.join('\n\n'));
       await refreshCounts();
@@ -195,21 +190,6 @@ export default function ExportScreen() {
         <Text variant="caption" color="textTertiary" style={styles.hint}>
           One row per set, for spreadsheets and analysis. It carries no routines, records or
           measurements, and nothing can be restored from it.
-        </Text>
-
-        <SectionHeader title="Coach review" />
-        <Button
-          title="Build a prompt for an AI coach"
-          icon="chatbubble-ellipses-outline"
-          variant="secondary"
-          fullWidth
-          disabled={busy !== null}
-          onPress={() => router.push('/coach')}
-        />
-        <Text variant="caption" color="textTertiary" style={styles.hint}>
-          The same training history written out for ChatGPT or Claude to criticise: sessions,
-          weekly sets per muscle, routines and records, ending in a request for the things you could
-          be doing better.
         </Text>
 
         <SectionHeader title="Restore" />

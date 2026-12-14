@@ -5,7 +5,6 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { BodyMap } from '@/components/charts/body-map';
 import { Card, Divider, ListRow, Reveal, Screen, Text, useScrollEdge } from '@/components/ui';
 import { DayStrip } from '@/features/analytics/day-strip';
-import { VolumeAdviceSection } from '@/features/ai/volume-advice-section';
 import { getMuscleBoard, type MuscleBoard } from '@/features/analytics/muscle-stats';
 import { VolumeLegend } from '@/features/analytics/volume-legend';
 import { ReportEntryCard } from '@/features/report/report-entry-card';
@@ -157,7 +156,6 @@ export default function StatisticsScreen() {
          * Absent rather than empty when the training is balanced. A card whose
          * good state is a blank space is a card that teaches people to skip it.
          */}
-        <VolumeAdviceSection />
 
         <ReportEntryCard />
 
@@ -199,3 +197,4 @@ const styles = StyleSheet.create({
   graphHeader: { gap: 2 },
   sectionHeader: { paddingTop: spacing.xl, paddingBottom: spacing.sm },
 });
+

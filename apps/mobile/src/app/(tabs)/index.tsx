@@ -29,9 +29,7 @@ import {
 } from '@/features/analytics/repository';
 import { BodyweightSquareWidget } from '@/features/measurements/bodyweight-square-widget';
 import { CalendarWidget } from '@/components/widgets/calendar-widget';
-import { VolumeAdviceSection } from '@/features/ai/volume-advice-section';
 import { SquareWidget, WideWidget, widgetFigure } from '@/components/ui/widget';
-import { CoachEntryCard } from '@/features/coach/coach-entry-card';
 import { UpNextCard } from '@/features/routines/up-next-card';
 import { listCompletedWorkouts } from '@/features/workouts/repository';
 import type { Workout } from '@/db/schema';
@@ -384,12 +382,6 @@ export default function HomeScreen() {
         <UpNextCard style={styles.upNext} />
 
         {/*
-         * The coach, directly under what to train today: the two things a
-         * visit to Home is usually for. Draws nothing with AI switched off.
-         */}
-        <CoachEntryCard style={styles.upNext} />
-
-        {/*
          * Four blocks, revealed in the order they are read.
          *
          * Everything below this point is gated on `stats`, so none of it exists
@@ -725,19 +717,6 @@ export default function HomeScreen() {
          * is too little in the window to judge, which is most of a new user's
          * first month.
          */}
-        <Reveal index={4}>
-          {/*
-           * Inset by hand, unlike on Statistics.
-           *
-           * `VolumeAdviceSection` carries no horizontal margin of its own,
-           * because the screen it was written for scrolls inside a padded
-           * content container and a margin there would double the inset. This
-           * one does not: every block above sets its own `marginHorizontal`,
-           * so without this the card ran edge to edge and was the only element
-           * on the dashboard off the margin the rest of it sits on.
-           */}
-          <VolumeAdviceSection limit={3} offerPrescription={false} style={styles.advice} />
-        </Reveal>
       </ScrollView>
     </Screen>
   );

@@ -106,41 +106,7 @@ export default function WorkoutSettingsScreen() {
    * denied permission from a build that has no notification module at all.
    */
   const toggleReminder = async (enabled: boolean) => {
-    const reminder = await import('@/features/notifications/reminder');
-
-    if (!enabled) {
-      update('gymReminderEnabled', false);
-      await reminder.cancelGymReminder();
-      return;
-    }
-
-    const permission = await reminder.prepareReminderNotifications();
-
-    if (permission === 'unsupported') {
-      await showAlert(
-        'Reminders are not available here',
-        'Scheduling one needs a development or store build. Expo Go on Android and the browser build both run without a notification module.',
-      );
-      return;
-    }
-
-    if (permission === 'denied') {
-      await showAlert(
-        'Notifications are off',
-        'Lift needs permission to post notifications before it can remind you. Turn them on for Lift in your phone settings, then try again.',
-      );
-      return;
-    }
-
-    if (!(await reminder.scheduleGymReminder(settings.gymReminderTime))) {
-      await showAlert(
-        'Reminder not set',
-        'The daily reminder could not be scheduled. Check that notifications are still enabled for Lift in your phone settings.',
-      );
-      return;
-    }
-
-    update('gymReminderEnabled', true);
+    update('gymReminderEnabled', enabled);
   };
 
   return (
@@ -364,13 +330,9 @@ export default function WorkoutSettingsScreen() {
           update('gymReminderTime', time);
 
           // The only way to move a scheduled notification is to cancel it and
-          // post a new one, which is what `scheduleGymReminder` does. Skipped
-          // while the reminder is off: the switch schedules from the stored
-          // time when it is turned on.
+          // post a new one. Skipped while the reminder is off: the switch
+          // schedules from the stored time when it is turned on.
           if (settings.gymReminderEnabled) {
-            void import('@/features/notifications/reminder').then(({ scheduleGymReminder }) =>
-              scheduleGymReminder(time),
-            );
           }
         }}
       />

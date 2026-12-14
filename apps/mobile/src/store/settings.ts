@@ -11,7 +11,6 @@ import {
   defaultBarKg,
   DEFAULT_TRAINING_LEVEL,
   USES_BODYWEIGHT,
-  type AiProvider,
   type DistanceUnit,
   type MeasurementUnit,
   type OneRepMaxFormula,
@@ -58,9 +57,6 @@ export type RestSoundOutput = 'media' | 'notification' | 'alarm';
  * pair of picker wheels. Duration and distance are typed in every mode.
  */
 export type SetEntryMode = 'scrub' | 'knob' | 'ruler' | 'wheels';
-
-/** Who answers food estimates. See `foodEstimateProvider`. */
-export type FoodEstimateProvider = 'coach' | 'cerebras';
 
 export interface Settings {
   weightUnit: WeightUnit;
@@ -152,41 +148,6 @@ export interface Settings {
   weighInReminderTime: string;
 
   /**
-   * The AI coach, and why it is off until somebody turns it on.
-   *
-   * This app's whole claim is that nothing leaves the device unless it is asked
-   * to. A model call is the first thing in it that contacts a third party, so
-   * the default is off, the key is the user's own, and every screen that offers
-   * an AI reading works without one. Turning it on is a deliberate act taken on
-   * a screen that names the host it will contact.
-   *
-   * The key itself is not here. Settings are a JSON blob in an ordinary SQLite
-   * row; a credential belongs in the keychain, which is `features/ai/key-storage`.
-   */
-  aiEnabled: boolean;
-  aiProvider: AiProvider;
-  /** Empty means "whatever `DEFAULT_AI_MODELS` says for this provider". */
-  aiModel: string;
-  /** Origin only. Empty means the provider's own address. Ignored for Anthropic. */
-  aiBaseUrl: string;
-  /**
-   * Who estimates food. `coach` is the provider above; `cerebras` sends
-   * estimates to Cerebras with its own key, which answers in a second or two.
-   * A photo goes to Cerebras's vision model (`CEREBRAS_VISION_MODEL`).
-   */
-  foodEstimateProvider: FoodEstimateProvider;
-  /** Empty means `DEFAULT_AI_MODELS.cerebras`. */
-  foodEstimateModel: string;
-  /**
-   * Write the session summary without being asked.
-   *
-   * Off by default because it spends money on a request nobody requested, and
-   * because the finish screen is the worst place in the app to introduce a wait.
-   * On, the card fills itself in behind the totals that are already on screen.
-   */
-  aiAutoSummary: boolean;
-
-  /**
    * Which column of the landmark table the volume advice is judged against.
    *
    * Every statistics screen hardcodes `intermediate` today, and that was fine
@@ -209,25 +170,6 @@ export interface Settings {
    * state for both of them, and `hydrate` is where the two are told apart.
    */
   onboardingCompletedAt: number | null;
-
-  /**
-   * Post a notification when an over-the-air update has finished downloading.
-   *
-   * Never prompts for the permission on its own; see
-   * `features/notifications/update`. On by default because the alternative is
-   * an update nobody hears about until the next cold start, which on a phone
-   * that keeps the app in memory can be days.
-   */
-  updateNotifications: boolean;
-  /**
-   * Restart into a downloaded update without being asked.
-   *
-   * Only ever on a return to the app after a few minutes away, and never with a
-   * workout open: see `features/updates/update-agent` for both rules. Off, the
-   * update still applies on the next cold start, which is what the app did
-   * before this existed.
-   */
-  autoInstallUpdates: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -280,17 +222,7 @@ export const DEFAULT_SETTINGS: Settings = {
   // weigh-in is comparable with the one before it.
   weighInReminderTime: '08:00',
 
-  aiEnabled: false,
-  aiProvider: 'anthropic',
-  aiModel: '',
-  aiBaseUrl: '',
-  foodEstimateProvider: 'coach',
-  foodEstimateModel: '',
-  aiAutoSummary: false,
   trainingLevel: DEFAULT_TRAINING_LEVEL,
-
-  updateNotifications: true,
-  autoInstallUpdates: true,
 };
 
 interface SettingsStore extends Settings {
@@ -514,17 +446,8 @@ async function persist(state: Settings): Promise<void> {
     gymReminderTime: state.gymReminderTime,
     weighInReminderEnabled: state.weighInReminderEnabled,
     weighInReminderTime: state.weighInReminderTime,
-    aiEnabled: state.aiEnabled,
-    aiProvider: state.aiProvider,
-    aiModel: state.aiModel,
-    aiBaseUrl: state.aiBaseUrl,
-    foodEstimateProvider: state.foodEstimateProvider,
-    foodEstimateModel: state.foodEstimateModel,
-    aiAutoSummary: state.aiAutoSummary,
     trainingLevel: state.trainingLevel,
     onboardingCompletedAt: state.onboardingCompletedAt,
-    updateNotifications: state.updateNotifications,
-    autoInstallUpdates: state.autoInstallUpdates,
   };
 
   await db

@@ -18,7 +18,6 @@ import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Confetti } from '@/components/celebration/confetti';
 import { BodyMap } from '@/components/charts/body-map';
 import { Button, Card, Divider, mastheadTitle, Screen, Text, useScrollEdge } from '@/components/ui';
-import { SessionSummaryCard } from '@/features/ai/session-summary-card';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { db } from '@/db/client';
 import {
@@ -440,20 +439,6 @@ export default function WorkoutSummaryScreen() {
             })}
           </Card>
         )}
-
-        {/*
-         * After the totals, before the body map.
-         *
-         * The figures above are what happened and are on screen the instant
-         * this route opens. This is the reading of them, and it belongs on the
-         * same side of the screen as the numbers it refers to rather than under
-         * the exercise list, where it would be read after the user had already
-         * scrolled past everything it is about.
-         *
-         * It renders nothing at all when the AI coach is off, which is the
-         * default, so this screen is unchanged for anyone who never sets a key.
-         */}
-        <SessionSummaryCard workoutId={id} />
 
         <Text variant="overline" color="textSecondary" style={styles.sectionHeading}>
           Lift by lift

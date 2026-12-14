@@ -12,7 +12,6 @@ import { and, count, eq, isNull } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { workoutExercises, workoutSets, type Workout } from '@/db/schema';
-import { cancelRestNotification } from '@/features/notifications/rest';
 import { showAlert, showDialog } from '@/store/dialog';
 import { useTimer } from '@/store/timer';
 
@@ -103,7 +102,6 @@ async function resolveConflict(
     // workout notification needs nothing here: it is driven from the open
     // session by the live query at the app root.
     useTimer.getState().stopRest();
-    void cancelRestNotification();
     await create();
     return 'started';
   } catch (error) {

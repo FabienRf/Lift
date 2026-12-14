@@ -18,7 +18,6 @@ import {
   dayKey,
   formatWeight,
   isWorkingSet,
-  UP_NEXT_BRIEF,
   type WeightUnit,
 } from '@lift/shared';
 import { eq } from 'drizzle-orm';
@@ -26,7 +25,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { db } from '@/db/client';
 import { settings as settingsTable, type RoutineSet, type WorkoutSet } from '@/db/schema';
-import { loadAiConfig, streamCompletion } from '@/features/ai/client';
+
 import { getPreviousPerformance } from '@/features/workouts/repository';
 
 import type { RoutineDetail } from './repository';
@@ -124,61 +123,8 @@ export function useUpNextIntro(
   reason: string,
   unit: WeightUnit,
 ): string | null {
-  // Paired with its key, so a new routine never shows the last one's line.
-  const [intro, setIntro] = useState<{ key: string; text: string } | null>(null);
-
-  useEffect(() => {
-    if (!key || !detail) return;
-    let live = true;
-
-    void (async () => {
-      const stored = await read();
-      if (stored.intro?.key === key) {
-        if (live) setIntro(stored.intro);
-        return;
-      }
-
-      const config = await loadAiConfig();
-      if (!config || !live) return;
-
-      let request = inFlight.get(key);
-      if (!request) {
-        request = (async () => {
-          try {
-            const document = await describeSession(detail, reason, unit);
-            const answer = (
-              await streamCompletion(
-                config,
-                {
-                  system: UP_NEXT_BRIEF,
-                  messages: [{ role: 'user', content: document }],
-                  maxOutputTokens: MAX_OUTPUT_TOKENS,
-                },
-                { onDelta: () => {} },
-              )
-            ).trim();
-            if (!answer) return null;
-            await write({ intro: { key, text: answer } });
-            return answer;
-          } catch {
-            return null;
-          } finally {
-            inFlight.delete(key);
-          }
-        })();
-        inFlight.set(key, request);
-      }
-
-      const answer = await request;
-      if (live && answer) setIntro({ key, text: answer });
-    })();
-
-    return () => {
-      live = false;
-    };
-  }, [key, detail, reason, unit]);
-
-  return intro && intro.key === key ? intro.text : null;
+  // AI coach removed: no intro text.
+  return null;
 }
 
 /** The routine, its lifts, and what each one did last time, as text for the model. */
@@ -219,3 +165,4 @@ function describeSet(set: WorkoutSet, unit: WeightUnit): string | null {
     ? `${formatWeight(set.weightKg, unit)} × ${set.reps}${effort}`
     : `${set.reps} reps${effort}`;
 }
+

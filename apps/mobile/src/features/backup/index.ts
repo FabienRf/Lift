@@ -6,12 +6,10 @@
  * the app.
  */
 
-import { SYNCABLE_TABLES, type SyncableTable } from '@lift/shared';
 import { eq, isNull } from 'drizzle-orm';
 import { File, Paths } from 'expo-file-system';
 
 import { db } from '@/db/client';
-import { trackUpsert } from '@/db/mutations';
 import {
   bodyMeasurements,
   coachMessages,
@@ -27,7 +25,21 @@ import {
   workoutSets,
   workouts,
 } from '@/db/schema';
-import { authClient } from '@/features/sync/auth-client';
+
+const BACKUP_TABLES = [
+  'exercises',
+  'routine_folders',
+  'routines',
+  'routine_exercises',
+  'routine_sets',
+  'workouts',
+  'workout_exercises',
+  'workout_sets',
+  'personal_records',
+  'body_measurements',
+] as const;
+
+type BackupTable = (typeof BACKUP_TABLES)[number];
 
 /** Bumped whenever the shape changes incompatibly, so imports can refuse. */
 export const BACKUP_FORMAT_VERSION = 1;
@@ -203,11 +215,6 @@ function csvEscape(value: string): string {
 export interface ImportResult {
   imported: Record<string, number>;
   skipped: number;
-  /**
-   * Restored rows the sync engine will push. Zero while signed out. The oplog
-   * entries are still written, but there is no account to promise them to.
-   */
-  queued: number;
 }
 
 /**
@@ -262,17 +269,11 @@ export function inspectBackup(json: string): BackupFile {
 export async function restoreBackup(json: string): Promise<ImportResult> {
   const parsed = inspectBackup(json);
 
-  // The same signal the sync client authenticates with, so "queued" means the
-  // rows have somewhere to go rather than merely somewhere to sit.
-  const signedIn = authClient.getCookie().length > 0;
-
   const imported: Record<string, number> = {};
   let skipped = 0;
-  let queued = 0;
 
-  // SYNCABLE_TABLES is ordered parents-before-children, so foreign keys always
-  // resolve and an oplog entry never references a row the server hasn't seen.
-  for (const name of SYNCABLE_TABLES) {
+  // BACKUP_TABLES is ordered parents-before-children so foreign keys always resolve.
+  for (const name of BACKUP_TABLES) {
     const rows = parsed.data[name];
     if (!Array.isArray(rows) || rows.length === 0) continue;
 
@@ -293,16 +294,6 @@ export async function restoreBackup(json: string): Promise<ImportResult> {
       const { insertedIds, failed } = await insertRows(table, chunk);
       skipped += failed;
       count += insertedIds.length;
-
-      const byId = new Map(chunk.map((row) => [row.id, row]));
-
-      for (const id of insertedIds) {
-        const row = byId.get(id);
-        if (!row || !isSyncable(name, row)) continue;
-
-        await trackUpsert(name, toWireRow(row));
-        queued += 1;
-      }
     }
 
     imported[name] = count;
@@ -310,7 +301,7 @@ export async function restoreBackup(json: string): Promise<ImportResult> {
 
   skipped += await restoreCoachThreads(parsed, imported);
 
-  return { imported, skipped, queued: signedIn ? queued : 0 };
+  return { imported, skipped };
 }
 
 /**
@@ -412,7 +403,7 @@ async function insertCoachRows(
   }
 }
 
-type RestoreTable = (typeof SYNC_TABLE_MAP)[SyncableTable];
+type RestoreTable = (typeof SYNC_TABLE_MAP)[BackupTable];
 
 interface RestoreRow {
   id: string;
@@ -477,20 +468,8 @@ async function insertRows(
 }
 
 /**
- * Built-in exercises are identical on every device and are excluded from
- * backups, so a built-in row here came from a hand-edited file. Inserting it is
- * harmless; pushing 6,800 of them to the server is not.
- */
-function isSyncable(name: SyncableTable, row: RestoreRow): boolean {
-  return name !== 'exercises' || row.isCustom === true;
-}
-
-/**
- * JSON has no Date type, so timestamp columns come back as ISO strings. The two
- * consumers want them differently: Drizzle's `timestamp_ms` mode expects real
- * Date objects on insert, while the sync wire contract carries epoch-ms
- * integers (`packages/shared/src/sync.ts`). Sending a Date there would arrive
- * as a string and fail the server's schema.
+ * JSON has no Date type, so timestamp columns come back as ISO strings.
+ * Drizzle's `timestamp_ms` mode expects real Date objects on insert.
  */
 const DATE_COLUMNS = new Set([
   'startedAt',
@@ -509,20 +488,6 @@ function toLocalRow(row: RestoreRow): Record<string, unknown> {
     if (typeof value === 'string' || typeof value === 'number') {
       const date = new Date(value);
       result[key] = Number.isNaN(date.getTime()) ? null : date;
-    }
-  }
-
-  return result;
-}
-
-function toWireRow(row: RestoreRow): RestoreRow {
-  const result: RestoreRow = { ...row };
-
-  for (const key of DATE_COLUMNS) {
-    const value = result[key];
-    if (typeof value === 'string' || typeof value === 'number') {
-      const ms = new Date(value).getTime();
-      result[key] = Number.isNaN(ms) ? null : ms;
     }
   }
 

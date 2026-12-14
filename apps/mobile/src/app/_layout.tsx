@@ -1,10 +1,8 @@
 import 'react-native-gesture-handler';
 import { BottomSheetModalProvider } from '@gorhom/bottom-sheet';
-import { QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -17,16 +15,8 @@ import migrations from '../../drizzle/migrations';
 import { Button, DialogHost, SideRail, stackHeaderOptions, Text } from '@/components/ui';
 import { databaseReady, db, isDatabaseOpen } from '@/db/client';
 import { seedExerciseLibrary } from '@/db/seed';
-import { writeBackupFile } from '@/features/backup';
 import { HomeWidgets } from '@/features/home-widgets/publisher';
-import { queryClient } from '@/features/nutrition/queries';
-import { WeighInResponder } from '@/features/notifications/weigh-in-responder';
 import { Onboarding } from '@/features/onboarding';
-import { useSyncTriggers } from '@/features/sync/use-sync-triggers';
-import { UpdateAgent } from '@/features/updates/update-agent';
-import { RestCues } from '@/features/workouts/rest-cues';
-import { WorkoutNotice } from '@/features/workouts/workout-notice';
-import { showAlert } from '@/store/dialog';
 import { useSettings } from '@/store/settings';
 import { loadPersistedRest } from '@/store/timer-persistence';
 import { AppThemeProvider, spacing, useColors, useLayout, useTheme } from '@/theme';
@@ -54,32 +44,10 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
         <AppThemeProvider>
-          {/*
-            Server state for the food tracker, the one feature that reads from
-            the API rather than from SQLite. Above `Bootstrap` so a retry does
-            not throw away a diary that was already fetched.
-          */}
-          <QueryClientProvider client={queryClient}>
-            {/*
-              Wraps everything below rather than just the screens that happen to
-              open a `BottomSheetModal` today: `isWide` (see `sheet-layout.tsx`) can
-              flip at runtime as a web window is resized, so there is no static
-              point in the tree that is "phone-only" to gate this on instead.
-            */}
-            <BottomSheetModalProvider>
-              <Bootstrap key={attempt} onRetry={() => setAttempt((n) => n + 1)} />
-              {/*
-                Outside `Bootstrap`, not inside `AppNavigator`, and not keyed on
-                `attempt`. `StartupError` is rendered *instead of* the navigator and
-                still raises dialogs: its export button reports where the file went,
-                so a host mounted under the navigator would not exist on the one
-                screen with no other way to say anything. Sitting here it also
-                survives the remount a retry performs, which is what stops a dialog
-                raised by the failing attempt from being torn down mid-read.
-              */}
-              <DialogHost />
-            </BottomSheetModalProvider>
-          </QueryClientProvider>
+          <BottomSheetModalProvider>
+            <Bootstrap key={attempt} onRetry={() => setAttempt((n) => n + 1)} />
+            <DialogHost />
+          </BottomSheetModalProvider>
         </AppThemeProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
@@ -199,28 +167,10 @@ function Startup({ onRetry }: { onRetry: () => void }) {
       }
 
       // Deliberately after the splash is released rather than inside the try
-      // above: a reminder that fails to re-arm is not a startup failure, and
-      // nothing on the first frame depends on it. See `syncGymReminder` for
-      // which cases this repairs and why it never prompts.
+      // above: nothing on the first frame depends on it.
       try {
-        const {
-          gymReminderEnabled,
-          gymReminderTime,
-          weighInReminderEnabled,
-          weighInReminderTime,
-        } = useSettings.getState();
-
-        const { syncGymReminder } = await import('@/features/notifications/reminder');
-        await syncGymReminder(gymReminderEnabled, gymReminderTime);
-
-        // The weigh-in reminder needs this for a reason the gym one does not:
-        // its body quotes the last reading, so a launch is also the moment to
-        // stop it quoting a figure that has since been replaced.
-        const { syncWeighInReminder } = await import('@/features/notifications/weigh-in');
-        await syncWeighInReminder(weighInReminderEnabled, weighInReminderTime);
       } catch {
-        // No notification module, or the OS refused. The preference is intact
-        // and the switch on the settings screen still reschedules by hand.
+        // No-op.
       }
     })();
 
@@ -278,31 +228,14 @@ function AppNavigator() {
    */
   const onboarding = useSettings((state) => state.onboardingCompletedAt == null);
 
-  // Syncs on launch and whenever the app returns to the foreground.
-  useSyncTriggers();
-
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      {/* Rest keeps running while the user browses exercises or history, so the
-          bell is owned here rather than by the workout screen. Renders nothing. */}
-      <RestCues />
-      {/* Same reasoning: the workout notification has to outlive the workout
-          screen, so it is driven from the root. Renders nothing. */}
-      <WorkoutNotice />
-      {/* A weight typed into the morning reminder can land while any screen is
-          up, or while none is: see the file for the cold-start half. Renders
-          nothing. */}
-      <WeighInResponder />
       {/* The Android home-screen widgets, which describe the routine list, the
           newest weigh-in and the open session — all of which change from
           screens all over the app. Renders nothing, and subscribes to nothing
           off Android. */}
       <HomeWidgets />
-      {/* Checks for over-the-air updates on every return to the app, announces
-          one once it has downloaded, and installs it when that is switched on.
-          Renders nothing, and is nothing at all where updates are unsupported. */}
-      <UpdateAgent />
       {/*
         The desktop shell: rail beside the stack, rather than inside it.
 
@@ -390,11 +323,6 @@ function AppNavigator() {
             }}
           >
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            {/* Drawn over the chat it belongs to, header and all, like a drawer. */}
-            <Stack.Screen
-              name="coach/history"
-              options={{ presentation: 'transparentModal', animation: 'fade', headerShown: false }}
-            />
           </Stack>
         </View>
       </View>
@@ -478,28 +406,6 @@ function StartupError({
   title?: string;
 }) {
   const colors = useColors();
-  const [exporting, setExporting] = useState(false);
-
-  const exportBackup = async () => {
-    setExporting(true);
-    try {
-      const file = await writeBackupFile();
-
-      if (!(await Sharing.isAvailableAsync())) {
-        void showAlert('Sharing unavailable', `File written to:\n${file.uri}`);
-        return;
-      }
-
-      await Sharing.shareAsync(file.uri, {
-        mimeType: 'application/json',
-        dialogTitle: 'Export Lift backup',
-      });
-    } catch (exportError) {
-      void showAlert('Export failed', (exportError as Error).message);
-    } finally {
-      setExporting(false);
-    }
-  };
 
   return (
     <View style={[styles.centered, { backgroundColor: colors.background }]}>
@@ -510,19 +416,10 @@ function StartupError({
         {error.message}
       </Text>
       <Text variant="caption" color="textTertiary" align="center" style={styles.errorDetail}>
-        Your workouts are still on this device. Export a copy before reinstalling.
+        Your workouts are still on this device.
       </Text>
       <View style={styles.errorActions}>
-        <Button title="Try again" onPress={onRetry} disabled={exporting} fullWidth />
-        <Button
-          title="Export a backup"
-          variant="secondary"
-          icon="download-outline"
-          loading={exporting}
-          disabled={exporting}
-          onPress={() => void exportBackup()}
-          fullWidth
-        />
+        <Button title="Try again" onPress={onRetry} fullWidth />
       </View>
     </View>
   );

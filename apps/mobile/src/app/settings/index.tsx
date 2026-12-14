@@ -1,5 +1,4 @@
 import {
-  AI_PROVIDER_LABELS,
   ONE_REP_MAX_FORMULA_LABELS,
   formatClockTime,
   formatDuration,
@@ -11,12 +10,10 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
 import { Card, Divider, ListRow, Reveal, SectionHeader, Text } from '@/components/ui';
-import { Footnote, SettingsPage, settingsStyles } from '@/features/settings/page';
-import { SettingAction, SettingToggle } from '@/features/settings/rows';
+import { SettingsPage, settingsStyles } from '@/features/settings/page';
+import { SettingAction } from '@/features/settings/rows';
 import { THEME_LABELS } from '@/features/settings/theme-picker';
-import { UpdateFooter, UpdateRow } from '@/features/updates/update-row';
-import { UPDATES_SUPPORTED } from '@/features/updates/use-app-update';
-import { showAlert, showConfirm } from '@/store/dialog';
+import { showConfirm } from '@/store/dialog';
 import { DEFAULT_SETTINGS, useSettings } from '@/store/settings';
 import { spacing } from '@/theme';
 
@@ -41,7 +38,6 @@ const APP_VERSION = Constants.expoConfig?.version;
 export default function SettingsScreen() {
   const settings = useSettings();
   const reset = useSettings((state) => state.reset);
-  const update = useSettings((state) => state.update);
 
   const weightUnit = settings.weightUnit;
   const measurementUnit = settings.measurementUnit;
@@ -67,11 +63,6 @@ export default function SettingsScreen() {
   ]
     .filter(Boolean)
     .join(' · ');
-
-  // Named rather than described: someone who has set this up wants to see
-  // which provider is going to be billed, and someone who has not wants the
-  // one word that says nothing is being sent anywhere.
-  const ai = settings.aiEnabled ? AI_PROVIDER_LABELS[settings.aiProvider] : 'Off';
 
   // Sex is deliberately left out. It is the one figure here somebody may not
   // want printed on the screen they opened in front of other people, and the
@@ -106,33 +97,6 @@ export default function SettingsScreen() {
     });
 
     if (confirmed) await reset();
-  };
-
-  /**
-   * The reminders' rule, applied to one more notification: the switch only
-   * turns on once the OS will actually let it post, so a switch that stays off
-   * always comes with a reason.
-   */
-  const toggleUpdateNotifications = async (enabled: boolean) => {
-    if (!enabled) {
-      update('updateNotifications', false);
-      return;
-    }
-
-    const { prepareUpdateNotifications } = await import('@/features/notifications/update');
-    const permission = await prepareUpdateNotifications();
-
-    if (permission === 'denied') {
-      await showAlert(
-        'Notifications are off',
-        'Lift needs permission to post notifications before it can tell you about updates. Turn them on for Lift in your phone settings, then try again.',
-      );
-      return;
-    }
-
-    // `unsupported` is not reachable here: this section only renders where
-    // updates work, and every such build carries the notification module.
-    update('updateNotifications', true);
   };
 
   return (
@@ -189,84 +153,8 @@ export default function SettingsScreen() {
             subtitle={calculations}
             onPress={() => router.push('/settings/calculations')}
           />
-          <Divider inset={spacing.lg} />
-          {/*
-           * Last, and its subtitle says "Off" where the others summarise.
-           *
-           * Every row above holds preferences that are already in effect. This
-           * one is the only place in Settings that turns on a request to a
-           * third party, so the state worth putting on the hub is whether it is
-           * on at all, not which model is named on the page.
-           */}
-          <ListRow
-            icon="sparkles-outline"
-            tone="category5"
-            title="AI coach"
-            subtitle={ai}
-            onPress={() => router.push('/settings/ai')}
-          />
         </Card>
       </Reveal>
-
-      {/*
-       * Telegram on its own card: it is not a preference about this phone but
-       * a connection to somewhere else, and it needs an account, which no row
-       * in the card above does.
-       */}
-      <Reveal index={1}>
-        <SectionHeader title="Connections" />
-        <Card padded={false} style={settingsStyles.section}>
-          <ListRow
-            icon="paper-plane-outline"
-            tone="accent"
-            title="Telegram"
-            subtitle="Daily nudge and a weekly PDF report"
-            onPress={() => router.push('/settings/telegram')}
-          />
-        </Card>
-      </Reveal>
-
-      {/*
-       * Updates stays on the hub rather than taking a page of its own.
-       *
-       * The status row reports a state rather than holding a value, and the two
-       * switches under it are the only preferences about it there are. Three
-       * rows on a page of their own would be a tap charged for very little.
-       *
-       * The whole section is gated, header and footnote included: a development
-       * build and the web export have no update mechanism at all, and a heading
-       * over an empty card is worse than either a working row or no section.
-       */}
-      {UPDATES_SUPPORTED && (
-        <Reveal index={1}>
-          <SectionHeader title="Updates" />
-          <Card padded={false} style={settingsStyles.section}>
-            <UpdateRow />
-            <Divider inset={spacing.lg} />
-            <SettingToggle
-              icon="sync-outline"
-              label="Install automatically"
-              description="Restarts on the new version when you come back to Lift, never mid-workout."
-              value={settings.autoInstallUpdates}
-              onChange={(value) => update('autoInstallUpdates', value)}
-            />
-            <Divider inset={spacing.lg} />
-            <SettingToggle
-              icon="notifications-outline"
-              label="Notify me"
-              description="A notification when a new version has downloaded."
-              value={settings.updateNotifications}
-              onChange={(value) => void toggleUpdateNotifications(value)}
-            />
-          </Card>
-          <Footnote>
-            Updates carry the app itself, not your training log, and arrive without going through
-            the APK again. Anything that changes the parts of Lift the phone has to install, a new
-            permission or a new Android feature, still needs a new APK, and this row will not offer
-            one.
-          </Footnote>
-        </Reveal>
-      )}
 
       {/*
        * Reset, last and on its own, for the same reason it always was: every
@@ -274,7 +162,7 @@ export default function SettingsScreen() {
        * not. The subtitle quotes `DEFAULT_SETTINGS` rather than naming the
        * values again, so it cannot drift from what the button does.
        */}
-      <Reveal index={2}>
+      <Reveal index={1}>
         <SectionHeader title="Reset" />
         <Card padded={false} style={settingsStyles.section}>
           <SettingAction
@@ -288,14 +176,11 @@ export default function SettingsScreen() {
         </Card>
 
         {/* The build number, which is what people quote in a bug report, and
-            the same footer the profile screen ends on. The bundle id sits under
-            it because with updates on, the version alone no longer identifies
-            what is running. */}
+            the same footer the profile screen ends on. */}
         <View style={styles.footer}>
           <Text variant="caption" color="textTertiary" align="center">
             {APP_VERSION ? `Lift ${APP_VERSION}` : 'Lift'}
           </Text>
-          <UpdateFooter />
         </View>
       </Reveal>
     </SettingsPage>

@@ -11,7 +11,6 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { ColumnChart, type ColumnDatum } from '@/components/charts/column-chart';
 import { Badge, Card, EmptyState, Screen, Text, useScrollEdge } from '@/components/ui';
-import { StatsExplainer } from '@/features/ai/stats-explainer';
 import { UNMAPPED_MUSCLES } from '@/components/charts/body-map';
 import { formatSets, pluralSets } from '@/features/analytics/format';
 import {
@@ -186,19 +185,6 @@ export default function MuscleSetsScreen() {
               ))}
             </Card>
 
-            {/*
-             * The reading of the table, under the table.
-             *
-             * It is handed the weekly rate and the landmark band for every
-             * muscle listed, which is exactly what the rows above already show
-             * and what the colour ramp already encodes. The one thing it adds
-             * is which of twenty-one rows is worth acting on first.
-             */}
-            <StatsExplainer
-              subject={`Weekly working sets per muscle over ${STAT_RANGE_LABELS[range].toLowerCase()}, against the volume landmarks for my training level.`}
-              figures={explainFigures}
-            />
-
             <Text variant="caption" color="textTertiary" style={styles.footnote}>
               The chart counts sets where the muscle was the target. The weekly rate beside each
               row also counts sets that trained it as an assisting muscle, at half a set each,
@@ -345,3 +331,4 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: radius.pill, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
 });
+

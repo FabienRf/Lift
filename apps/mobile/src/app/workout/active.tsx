@@ -42,7 +42,6 @@ import {
 } from '@/db/schema';
 import { haptics } from '@/features/feedback/haptics';
 import { setExerciseUnits } from '@/features/exercises/repository';
-import { clearSessionNotice, prepareLiveNotice } from '@/features/notifications/live';
 import { ExerciseDemoSheet } from '@/features/exercises/exercise-demo-sheet';
 import { ExerciseBlock } from '@/features/workouts/exercise-block';
 import { CollapsedLift, SupersetGroup } from '@/features/workouts/collapsed-lift';
@@ -55,12 +54,6 @@ import {
 } from '@/features/workouts/lift-units';
 import { describeNextSet, nextOpenSet } from '@/features/workouts/next-set';
 import { ghostFill, pairedPreviousSet } from '@/features/workouts/previous';
-import {
-  cancelRestNotification,
-  prepareRestNotifications,
-  scheduleRestNotification,
-  sweepRestNotifications,
-} from '@/features/notifications/rest';
 import { RestDurationSheet } from '@/features/workouts/rest-duration-sheet';
 import { SessionInsightsSheet } from '@/features/workouts/session-insights-sheet';
 import { REST_BAR_HEIGHT, RestTimerBar } from '@/features/workouts/rest-timer-bar';
@@ -546,39 +539,6 @@ export default function ActiveWorkoutScreen() {
     );
   }, [pendingExerciseIds, workoutId, clearPendingExercises, guard]);
 
-  // Ask once when the logging screen first opens, rather than at app launch.
-  // The permission prompt makes far more sense in context. The stale-bell sweep
-  // rides along for the same reason: it needs the same "we are in a session"
-  // moment, and moving it to bootstrap would drag notification setup back to
-  // app start, which is what asking in context was avoiding.
-  useEffect(() => {
-    if (settings.restTimerEnabled && settings.restTimerNotifications) {
-      void (async () => {
-        await prepareRestNotifications();
-        await sweepRestNotifications();
-      })();
-    }
-  }, [settings.restTimerEnabled, settings.restTimerNotifications]);
-
-  /*
-   * The second permission this screen asks for, and the only other place in the
-   * app that asks for anything.
-   *
-   * Separate from the block above because it is a different question with a
-   * different consequence. That one is "may we ring a bell", and refusing it
-   * silences the rest timer. This one is ACTIVITY_RECOGNITION, the runtime half
-   * of Android's `health` foreground-service type, and refusing it costs only
-   * the session notification's protection from being killed in the background:
-   * the notification, its live countdown and its buttons all still work. So it
-   * is not gated on a setting: there is no feature to turn off behind it.
-   *
-   * Unconditional on the other platforms too, where it resolves false without
-   * asking anyone anything.
-   */
-  useEffect(() => {
-    void prepareLiveNotice();
-  }, []);
-
   /*
    * How much of the session is done, in one pass.
    *
@@ -733,17 +693,11 @@ export default function ActiveWorkoutScreen() {
             kind: plan.kind,
           });
 
-          // The in-app countdown only runs while foregrounded, so back it with a
-          // scheduled notification for when the phone goes in a pocket.
-          if (settings.restTimerNotifications) {
-            void scheduleRestNotification(plan.seconds, detail.exercise.name);
-          }
         } else {
           // `startRest` no-ops on a non-positive duration rather than clearing
           // what is running, so "no rest" has to be said explicitly or the
           // previous set's countdown sits over the drop.
           useTimer.getState().stopRest();
-          void cancelRestNotification();
         }
       }
 
@@ -1018,14 +972,9 @@ export default function ActiveWorkoutScreen() {
         timer.adjustRest(after - before);
 
         const next = useTimer.getState().restEndsAt;
-        if (settings.restTimerNotifications && next !== null) {
-          void scheduleRestNotification(Math.ceil((next - Date.now()) / 1000), detail.exercise.name);
-        } else {
-          void cancelRestNotification();
-        }
       }
     },
-    [restEditorDetail, settings.defaultRestSeconds, settings.restTimerNotifications, guard],
+    [restEditorDetail, settings.defaultRestSeconds, guard],
   );
 
   /*
@@ -1083,8 +1032,6 @@ export default function ActiveWorkoutScreen() {
       try {
         await discardWorkout(workout.id);
         useTimer.getState().stopRest();
-        void cancelRestNotification();
-        void clearSessionNotice();
         haptics.destructive();
         router.replace('/(tabs)/workout');
       } catch {
@@ -1186,20 +1133,9 @@ export default function ActiveWorkoutScreen() {
          * reads, so the useful thing to offer is not a retry but the export,
          * which can still get the session off the phone intact.
          */
-        <Pressable
-          onPress={() => router.push('/export')}
-          accessibilityRole="button"
-          accessibilityLabel={`Not saving. ${lostWrites} ${
-            lostWrites === 1 ? 'change' : 'changes'
-          } lost`}
-          accessibilityHint="Opens export, which still works"
-          style={({ pressed }) => [styles.writeFailure, pressed && styles.pressed]}
-        >
-          <Text variant="label" color="danger">
+         <Text variant="label" color="danger" style={styles.writeFailure}>
             {`Not saving: ${lostWrites} ${lostWrites === 1 ? 'change' : 'changes'} lost`}
           </Text>
-          <Ionicons name="chevron-forward" size={14} color={colors.danger} />
-        </Pressable>
       )}
 
       <ScrollView

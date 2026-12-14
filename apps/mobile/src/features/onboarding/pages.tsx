@@ -13,7 +13,6 @@
  */
 
 import { fromDisplayWeight, WEIGHT_UNITS, type WeightUnit } from '@lift/shared';
-import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
@@ -228,13 +227,7 @@ const bodyweight: OnboardingPage = {
  * they have already been through.
  */
 function HistoryPage({ onCommit }: PageProps) {
-  const router = useRouter();
-
-  const commit = useCallback(() => {
-    router.push('/import');
-  }, [router]);
-
-  useCommit(onCommit, commit);
+  useCommit(onCommit, null);
 
   return (
     <Text variant="caption" color="textTertiary" align="center">

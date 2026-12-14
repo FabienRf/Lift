@@ -121,9 +121,6 @@ export function BodyweightSquareWidget({
     void (async () => {
       await recordMeasurement({ kind: 'bodyweight', ...input });
       await reload();
-      await import('@/features/notifications/weigh-in')
-        .then(({ refreshWeighInReminder }) => refreshWeighInReminder())
-        .catch(() => {});
     })();
   };
 

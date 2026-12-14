@@ -51,41 +51,6 @@ export default function BodySettingsScreen() {
    * with the OS, so a switch that stays off is always a switch with a reason.
    */
   const toggleWeighIn = async (enabled: boolean) => {
-    const weighIn = await import('@/features/notifications/weigh-in');
-
-    if (!enabled) {
-      update('weighInReminderEnabled', false);
-      await weighIn.cancelWeighInReminder();
-      return;
-    }
-
-    const permission = await weighIn.prepareWeighInNotifications();
-
-    if (permission === 'unsupported') {
-      await showAlert(
-        'Reminders are not available here',
-        'Scheduling one needs a development or store build. Expo Go on Android and the browser build both run without a notification module.',
-      );
-      return;
-    }
-
-    if (permission === 'denied') {
-      await showAlert(
-        'Notifications are off',
-        'Lift needs permission to post notifications before it can remind you to weigh in. Turn them on for Lift in your phone settings, then try again.',
-      );
-      return;
-    }
-
-    if (!(await weighIn.scheduleWeighInReminder(settings.weighInReminderTime))) {
-      await showAlert(
-        'Reminder not set',
-        'The weigh-in reminder could not be scheduled. Check that notifications are still enabled for Lift in your phone settings.',
-      );
-      return;
-    }
-
-    update('weighInReminderEnabled', true);
   };
 
   const prompt =
@@ -200,9 +165,6 @@ export default function BodySettingsScreen() {
           // post a new one. Skipped while the reminder is off: the switch
           // schedules from the stored time when it is turned on.
           if (settings.weighInReminderEnabled) {
-            void import('@/features/notifications/weigh-in').then(({ scheduleWeighInReminder }) =>
-              scheduleWeighInReminder(time),
-            );
           }
         }}
       />
@@ -238,3 +200,4 @@ export default function BodySettingsScreen() {
     </SettingsPage>
   );
 }
+

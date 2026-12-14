@@ -50,7 +50,6 @@ import {
   workouts,
 } from '@/db/schema';
 import { deleteExercise } from '@/features/exercises/repository';
-import { authClient } from '@/features/sync/auth-client';
 import { defaultWorkoutName } from '@/features/workouts/repository';
 import { useSettings } from '@/store/settings';
 
@@ -64,11 +63,6 @@ export interface ImportSummary {
   /** Sessions already in the log at that time, left untouched. */
   duplicates: number;
   personalRecords: number;
-  /**
-   * Rows queued for the account. Zero while signed out. The oplog entries are
-   * written either way, but there is nothing to promise them to.
-   */
-  queued: number;
   /** Sessions that failed to write. Everything before them still landed. */
   failed: number;
 }
@@ -113,7 +107,6 @@ export async function importWorkouts(
     exercisesCreated: [],
     duplicates: 0,
     personalRecords: 0,
-    queued: 0,
     failed: 0,
   };
 
@@ -131,11 +124,6 @@ export async function importWorkouts(
   const bests = await loadPersonalBests();
 
   const { bodyweightKg, oneRepMaxFormula } = useSettings.getState();
-  const signedIn = authClient.getCookie().length > 0;
-
-  // Exercises created above are already in the oplog and count toward what the
-  // sync engine has to push.
-  let queued = plan.created.length;
 
   for (const [index, workout] of ordered.entries()) {
     options.onProgress?.({ done: index, total: ordered.length });
@@ -178,12 +166,10 @@ export async function importWorkouts(
     summary.workouts += 1;
     summary.sets += staged.sets.length;
     summary.personalRecords += staged.records.length;
-    queued += 1 + staged.links.length + staged.sets.length + staged.records.length;
   }
 
   options.onProgress?.({ done: ordered.length, total: ordered.length });
 
-  summary.queued = signedIn ? queued : 0;
   return summary;
 }
 

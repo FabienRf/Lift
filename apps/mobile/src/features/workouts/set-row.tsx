@@ -29,6 +29,7 @@ import {
   type AccessibilityActionInfo,
 } from 'react-native';
 import ReanimatedSwipeable from 'react-native-gesture-handler/ReanimatedSwipeable';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   Easing,
   FadeIn,
@@ -565,6 +566,10 @@ export const SetRow = memo(function SetRow({
   // and one piece of state answers both "is it open" and "what is in it".
   const [effort, setEffort] = useState<EffortDraft | null>(null);
 
+  // Whether the set-type selector is open. The tap on the set number opens it
+  // instead of stepping through the types one at a time.
+  const [setTypeOpen, setSetTypeOpen] = useState(false);
+
   // 0 = open, 1 = checked off. Seeded from the current value so a screen opened
   // on a half-finished workout renders its state rather than animating into it.
   const done = useSharedValue(set.isCompleted ? 1 : 0);
@@ -793,6 +798,8 @@ export const SetRow = memo(function SetRow({
   );
 
   const openEffort = useCallback(() => setEffort(seedEffort(set.rpe, defaultRpe)), [set.rpe, defaultRpe]);
+
+  const openSetType = useCallback(() => setSetTypeOpen(true), []);
 
   const handleCheckAccessibilityAction = useCallback(
     (event: AccessibilityActionEvent) => {
@@ -1024,7 +1031,7 @@ export const SetRow = memo(function SetRow({
            * and a worklet on every row of the hottest list in the app.
            */}
           <Pressable
-            onPress={() => onChangeSetType(nextSetType(set.setType))}
+            onPress={openSetType}
             onLongPress={onDelete}
             hitSlop={INDEX_HIT_SLOP}
             accessibilityRole="button"
@@ -1164,6 +1171,19 @@ export const SetRow = memo(function SetRow({
             </PressableScale>
           )}
 
+          {/* Cross to remove the series from the list. The swipe and the long
+              press already delete, but a visible button makes it reachable
+              without a gesture. */}
+          <Pressable
+            onPress={onDelete}
+            hitSlop={CHECK_HIT_SLOP}
+            accessibilityRole="button"
+            accessibilityLabel="Remove set"
+            style={[styles.deleteButton, { backgroundColor: colors.dangerSurface }]}
+          >
+            <Ionicons name="close" size={18} color={colors.danger} />
+          </Pressable>
+
           <Pressable
             onPress={handleToggle}
             // Rating a set is a long press on the plate that says the set is
@@ -1221,15 +1241,245 @@ export const SetRow = memo(function SetRow({
           onCancel: () => setEffort(null),
           onSubmit: submitEffort,
         })}
+
+      {setTypeOpen && (
+        <SetTypeSheet
+          setName={setName}
+          workingIndex={workingIndex}
+          colors={colors}
+          value={set.setType}
+          onChange={(next) => {
+            setSetTypeOpen(false);
+            if (next === set.setType) return;
+            haptics.selection();
+            onChangeSetType(next);
+          }}
+          onRemove={() => {
+            setSetTypeOpen(false);
+            haptics.selection();
+            onDelete();
+          }}
+          onCancel={() => setSetTypeOpen(false)}
+        />
+      )}
     </Animated.View>
   );
 });
 
-/** Cycles set type on tap: normal → warm-up → drop → failure → normal. */
-function nextSetType(current: SetType): SetType {
-  const order: SetType[] = ['normal', 'warmup', 'drop', 'failure'];
-  const index = order.indexOf(current);
-  return order[(index + 1) % order.length]!;
+/**
+ * Bottom-sheet menu for selecting a set's type or removing the set.
+ *
+ * Inspired by a quick-pick action sheet: drag handle, centered title, and a
+ * grouped card with colour-coded badges (W, working index, F, D), optional
+ * inline help via the (?) button, and a destructive Remove Set row at the end.
+ */
+interface SetTypeSheetProps {
+  /** "Set 3", "Warm-up". Used in accessibility labels. */
+  setName: string;
+  workingIndex: number;
+  colors: Palette;
+  /** The set's current type, subtly highlighted in the list. */
+  value: SetType;
+  onChange: (value: SetType) => void;
+  onRemove: () => void;
+  onCancel: () => void;
+}
+
+const SET_TYPE_OPTIONS: {
+  value: SetType;
+  label: string;
+  badge?: string;
+  description: string;
+}[] = [
+  {
+    value: 'warmup',
+    label: 'Warm-up Set',
+    badge: 'W',
+    description:
+      'Lighter sets before your working weight to prepare muscles and joints. Excluded from volume and PRs.',
+  },
+  {
+    value: 'normal',
+    label: 'Normal Set',
+    description: 'Standard working set counted toward your total volume and personal records.',
+  },
+  {
+    value: 'failure',
+    label: 'Failure Set',
+    badge: 'F',
+    description:
+      'A working set pushed until you cannot complete another repetition with good form.',
+  },
+  {
+    value: 'drop',
+    label: 'Drop Set',
+    badge: 'D',
+    description:
+      'Immediately reduce the weight after reaching fatigue and continue for more reps without resting.',
+  },
+];
+
+function SetTypeSheet({
+  setName,
+  workingIndex,
+  colors,
+  value,
+  onChange,
+  onRemove,
+  onCancel,
+}: SetTypeSheetProps) {
+  const insets = useSafeAreaInsets();
+  const [expandedInfo, setExpandedInfo] = useState<SetType | null>(null);
+
+  const badgeColorFor = (type: SetType): string => {
+    switch (type) {
+      case 'warmup':
+        return colors.warning;
+      case 'failure':
+        return colors.danger;
+      case 'drop':
+        return '#3B82F6';
+      case 'normal':
+      default:
+        return colors.text;
+    }
+  };
+
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
+      <Pressable
+        accessible={false}
+        style={[styles.sheetBackdrop, { backgroundColor: colors.overlay }]}
+        onPress={onCancel}
+      >
+        <Pressable
+          accessible={false}
+          accessibilityViewIsModal
+          style={[
+            styles.sheetContainer,
+            {
+              backgroundColor: colors.surfaceElevated,
+              paddingBottom: Math.max(insets.bottom, spacing.lg) + spacing.sm,
+            },
+          ]}
+          onPress={(event) => event.stopPropagation()}
+        >
+          <View style={[styles.sheetHandle, { backgroundColor: colors.borderStrong }]} />
+
+          <Text variant="subheading" align="center" accessibilityRole="header" style={styles.sheetTitle}>
+            Select Set Type
+          </Text>
+
+          <View
+            style={[
+              styles.sheetCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            {SET_TYPE_OPTIONS.map((option) => {
+              const selected = option.value === value;
+              const infoOpen = expandedInfo === option.value;
+              const badgeText = option.badge ?? String(workingIndex);
+
+              return (
+                <View key={option.value}>
+                  <View
+                    style={[
+                      styles.sheetRow,
+                      selected && { backgroundColor: colors.surfaceMuted },
+                    ]}
+                  >
+                    <Pressable
+                      accessibilityRole="radio"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`${option.label}, ${setName}`}
+                      onPress={() => onChange(option.value)}
+                      style={({ pressed }) => [
+                        styles.sheetRowMain,
+                        pressed && { opacity: 0.7 },
+                      ]}
+                    >
+                      <View style={styles.sheetBadgeCell}>
+                        <Text
+                          variant="bodyMedium"
+                          style={[
+                            styles.sheetBadgeText,
+                            { color: badgeColorFor(option.value) },
+                          ]}
+                        >
+                          {badgeText}
+                        </Text>
+                      </View>
+                      <Text
+                        variant="bodyMedium"
+                        style={{ color: selected ? colors.text : colors.text }}
+                      >
+                        {option.label}
+                      </Text>
+                    </Pressable>
+
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`About ${option.label}`}
+                      hitSlop={8}
+                      onPress={() =>
+                        setExpandedInfo((current) =>
+                          current === option.value ? null : option.value,
+                        )
+                      }
+                      style={({ pressed }) => [
+                        styles.sheetInfoButton,
+                        pressed && { opacity: 0.6 },
+                      ]}
+                    >
+                      <Ionicons
+                        name={infoOpen ? 'help-circle' : 'help-circle-outline'}
+                        size={20}
+                        color={infoOpen ? colors.accent : colors.textTertiary}
+                      />
+                    </Pressable>
+                  </View>
+
+                  {infoOpen && (
+                    <View
+                      style={[
+                        styles.sheetInfoBox,
+                        { backgroundColor: colors.surfaceMuted },
+                      ]}
+                    >
+                      <Text variant="caption" color="textSecondary">
+                        {option.description}
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={[styles.sheetDivider, { backgroundColor: colors.border }]} />
+                </View>
+              );
+            })}
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${setName}`}
+              onPress={onRemove}
+              style={({ pressed }) => [
+                styles.sheetRow,
+                styles.sheetRowMain,
+                pressed && { backgroundColor: colors.surfacePressed },
+              ]}
+            >
+              <View style={styles.sheetBadgeCell}>
+                <Ionicons name="close" size={20} color={colors.danger} />
+              </View>
+              <Text variant="bodyMedium" style={{ color: colors.text }}>
+                Remove Set
+              </Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Pressable>
+    </Modal>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -1361,4 +1611,81 @@ const styles = StyleSheet.create({
   },
   dialogActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   dialogAction: { flex: 1 },
+
+  // Small danger button at the end of the row, to remove the series.
+  deleteButton: {
+    width: 32,
+    height: 30,
+    borderRadius: radius.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginLeft: spacing.sm,
+  },
+
+  // Bottom sheet for selecting set type or removing the set.
+  sheetBackdrop: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+  },
+  sheetContainer: {
+    width: '100%',
+    maxWidth: 520,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingTop: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.md,
+  },
+  sheetHandle: {
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    alignSelf: 'center',
+    marginBottom: spacing.xs,
+  },
+  sheetTitle: {
+    paddingBottom: spacing.xs,
+  },
+  sheetCard: {
+    borderRadius: radius.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  sheetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 52,
+    paddingHorizontal: spacing.md,
+  },
+  sheetRowMain: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  sheetBadgeCell: {
+    width: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sheetBadgeText: {
+    fontSize: fontSize.md,
+    ...font('bold'),
+    fontVariant: ['tabular-nums'],
+  },
+  sheetInfoButton: {
+    padding: spacing.xs,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sheetInfoBox: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  sheetDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginHorizontal: spacing.md,
+  },
 });

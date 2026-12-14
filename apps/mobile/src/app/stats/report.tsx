@@ -10,17 +10,16 @@ import {
   toUnit,
   type TrainingReport,
 } from '@lift/shared/report';
-import { router, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 
 import { LiftMark } from '@/components/brand/lift-mark';
-import { Button, Card, ListRow, Reveal, Screen, SegmentedControl, Text, useScrollEdge } from '@/components/ui';
+import { Button, Reveal, Screen, SegmentedControl, Text, useScrollEdge } from '@/components/ui';
 import { haptics } from '@/features/feedback/haptics';
 import { exportReportPdf } from '@/features/report/export';
 import { latestBodyweightKg, loadReportWorkouts } from '@/features/report/repository';
-import { useSession } from '@/features/sync/auth-client';
 import { useDeferredFocusEffect } from '@/hooks/use-deferred-focus-effect';
 import { showAlert } from '@/store/dialog';
 import { useSettings } from '@/store/settings';
@@ -61,7 +60,6 @@ const SPANS: readonly { value: Span; label: string }[] = [
 export default function ReportScreen() {
   const scrollEdge = useScrollEdge();
   const unit = useSettings((state) => state.weightUnit);
-  const { data: session } = useSession();
   const [span, setSpan] = useState<Span>('7');
   const [report, setReport] = useState<TrainingReport | null>(null);
   const [exporting, setExporting] = useState(false);
@@ -80,7 +78,7 @@ export default function ReportScreen() {
           from,
           to,
           unit,
-          athlete: session?.user?.name ?? null,
+          athlete: null,
           generatedAt: now,
           ...(bodyweightKg !== undefined ? { bodyweightKg } : {}),
         });
@@ -91,7 +89,7 @@ export default function ReportScreen() {
       return () => {
         cancelled = true;
       };
-    }, [span, unit, session?.user?.name]),
+    }, [span, unit]),
   );
 
   const exportPdf = useCallback(async () => {
@@ -147,17 +145,6 @@ export default function ReportScreen() {
           </Text>
         </Reveal>
 
-        <Reveal index={2}>
-          <Card padded={false}>
-            <ListRow
-              icon="paper-plane-outline"
-              tone="accent"
-              title="Get this every Monday"
-              subtitle="Weekly report and a daily nudge, on Telegram"
-              onPress={() => router.push('/settings/telegram')}
-            />
-          </Card>
-        </Reveal>
       </ScrollView>
     </Screen>
   );

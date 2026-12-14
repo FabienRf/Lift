@@ -48,8 +48,6 @@ import { startWorkout } from '@/features/workouts/repository';
 import { startSession } from '@/features/workouts/start-session';
 import { showSupersetMenu, supersetMap, supersetColor } from '@/features/workouts/superset';
 import { haptics } from '@/features/feedback/haptics';
-import { buildRoutineShare } from '@/features/share';
-import { useShare } from '@/features/share/use-share';
 import { useDeferredFocusEffect } from '@/hooks/use-deferred-focus-effect';
 import { useLaunchAction } from '@/hooks/use-launch-action';
 import { useTicker } from '@/hooks/use-ticker';
@@ -59,7 +57,6 @@ import { HIT_SLOP, spacing, useColors } from '@/theme';
 
 export default function RoutineEditorScreen() {
   const scrollEdge = useScrollEdge();
-  const { sharing, share } = useShare();
 
   const { id, start } = useLocalSearchParams<{ id: string; start?: string }>();
 
@@ -365,12 +362,6 @@ export default function RoutineEditorScreen() {
               {/* Between reorder and delete, which is where it belongs by
                   consequence: the two either side of it change this routine and
                   this one only copies it out. */}
-              <HeaderAction
-                label="Share routine"
-                icon="share-outline"
-                disabled={sharing}
-                onPress={() => share(() => buildRoutineShare(id))}
-              />
               <HeaderAction
                 label="Delete routine"
                 icon="trash-outline"

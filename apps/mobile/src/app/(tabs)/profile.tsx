@@ -16,7 +16,6 @@ import {
   useScrollEdge,
 } from '@/components/ui';
 import { getDashboardStats, type DashboardStats } from '@/features/analytics/repository';
-import { SyncCard } from '@/features/sync/sync-card';
 import { useDeferredFocusEffect } from '@/hooks/use-deferred-focus-effect';
 import { useSettings } from '@/store/settings';
 import { spacing } from '@/theme';
@@ -181,11 +180,6 @@ export default function ProfileScreen() {
           />
         </Card>
 
-        <SectionHeader title="Account" />
-        <View style={styles.section}>
-          <SyncCard />
-        </View>
-
         {/*
          * The exercise library, which used to be the fifth tab.
          *
@@ -244,29 +238,9 @@ export default function ProfileScreen() {
             onPress={() => router.push('/export')}
           />
           <Divider inset={spacing.lg} />
-          {/*
-           * Its own row for the same reason Import has one: nobody looking for
-           * it is looking for the word "export". It is an export. The same
-           * read, written for a different reader, but what someone wants is
-           * an opinion on their training, and that is what the row has to say.
-           */}
-          <ListRow
-            icon="chatbubble-ellipses-outline"
-            tone="category3"
-            title="Coach"
-            subtitle="Ask an AI coach about your training"
-            onPress={() => router.push('/coach/chat')}
-          />
-          <Divider inset={spacing.lg} />
-          {/*
-           * Its own row rather than a button inside Backup & export. Someone
-           * arriving from Hevy is looking for the word "import" on the first
-           * screen they open, and burying it one level down behind a word about
-           * getting data *out* is how a migration ends before it starts.
-           */}
           <ListRow
             icon="download-outline"
-            tone="category4"
+            tone="category3"
             title="Import from another app"
             subtitle="Hevy, Lyfta, Strong or a Lift backup"
             onPress={() => router.push('/import')}
