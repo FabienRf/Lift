@@ -60,6 +60,7 @@ const KEEP_CUSTOM = 'custom';
 /** Opens the catalog picker; never stored as a pick. */
 const SEARCH_LIBRARY = 'search';
 const MATCH_PICKER = 'import-match';
+const LOADING_DURATION_HINT = 'Takes about 5 seconds per 100 workouts.';
 
 function picksFromLinks(links: Record<string, string>): Map<string, string> {
   const picks = new Map<string, string>();
@@ -596,6 +597,12 @@ function FileStep({
         />
       </Card>
 
+      {reading && (
+        <Text variant="caption" color="textTertiary" style={styles.hint}>
+          {LOADING_DURATION_HINT}
+        </Text>
+      )}
+
       {error && (
         <Text variant="body" color="danger" style={styles.hint}>
           {error}
@@ -893,6 +900,12 @@ function WorkoutsStep({
         style={styles.action}
         onPress={onImport}
       />
+
+      {chosenCount > 0 && (
+        <Text variant="caption" color="textTertiary" align="center" style={styles.hint}>
+          {LOADING_DURATION_HINT}
+        </Text>
+      )}
     </>
   );
 }

@@ -621,25 +621,7 @@ export const SetRow = memo(function SetRow({
         ? `Set ${workingIndex}`
         : `Set ${workingIndex}, ${SET_TYPE_LABELS[set.setType]}`;
 
-  /*
-   * One ink for every set type, and the glyph carries which one.
-   *
-   * This was a colour per type: amber for a warm-up, the accent for a drop
-   * set, red for a failure set, plain for a working set. Four hues in a 32pt
-   * cell that repeats twenty to forty times down an open session, which made
-   * this the single densest use of colour in the app.
-   *
-   * `SET_TYPE_BADGE` already prints a letter in that cell for each of the
-   * three, in place of the set's ordinal, so the hue was a second name for
-   * something that was spelling itself out. The red was the worst of them:
-   * `danger` means "this will destroy something" everywhere else in the app,
-   * and a set taken to failure is an achievement.
-   *
-   * A working set stays `textSecondary` rather than `text` for the same reason
-   * it always did: the number in this cell is an index, not a reading, and the
-   * weight and reps beside it are what the row is for.
-   */
-  const badgeColor = colors.textSecondary;
+  const badgeColor = setTypeColor(set.setType, colors);
 
   const handleWeightChange = useCallback(
     (text: string) => {
@@ -1041,7 +1023,7 @@ export const SetRow = memo(function SetRow({
             onAccessibilityAction={handleAccessibilityAction}
             style={styles.indexCell}
           >
-            <Text variant="numeric" style={{ color: isNext ? colors.text : badgeColor }}>
+            <Text variant="numeric" style={{ color: badgeColor }}>
               {badge ?? workingIndex}
             </Text>
           </Pressable>
@@ -1170,19 +1152,6 @@ export const SetRow = memo(function SetRow({
               </Text>
             </PressableScale>
           )}
-
-          {/* Cross to remove the series from the list. The swipe and the long
-              press already delete, but a visible button makes it reachable
-              without a gesture. */}
-          <Pressable
-            onPress={onDelete}
-            hitSlop={CHECK_HIT_SLOP}
-            accessibilityRole="button"
-            accessibilityLabel="Remove set"
-            style={[styles.deleteButton, { backgroundColor: colors.dangerSurface }]}
-          >
-            <Ionicons name="close" size={18} color={colors.danger} />
-          </Pressable>
 
           <Pressable
             onPress={handleToggle}
@@ -1319,6 +1288,20 @@ const SET_TYPE_OPTIONS: {
   },
 ];
 
+function setTypeColor(type: SetType, colors: Palette): string {
+  switch (type) {
+    case 'warmup':
+      return colors.warning;
+    case 'failure':
+      return colors.danger;
+    case 'drop':
+      return '#3B82F6';
+    case 'normal':
+    default:
+      return colors.text;
+  }
+}
+
 function SetTypeSheet({
   setName,
   workingIndex,
@@ -1330,20 +1313,6 @@ function SetTypeSheet({
 }: SetTypeSheetProps) {
   const insets = useSafeAreaInsets();
   const [expandedInfo, setExpandedInfo] = useState<SetType | null>(null);
-
-  const badgeColorFor = (type: SetType): string => {
-    switch (type) {
-      case 'warmup':
-        return colors.warning;
-      case 'failure':
-        return colors.danger;
-      case 'drop':
-        return '#3B82F6';
-      case 'normal':
-      default:
-        return colors.text;
-    }
-  };
 
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onCancel}>
@@ -1404,7 +1373,7 @@ function SetTypeSheet({
                           variant="bodyMedium"
                           style={[
                             styles.sheetBadgeText,
-                            { color: badgeColorFor(option.value) },
+                            { color: setTypeColor(option.value, colors) },
                           ]}
                         >
                           {badgeText}
@@ -1611,16 +1580,6 @@ const styles = StyleSheet.create({
   },
   dialogActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
   dialogAction: { flex: 1 },
-
-  // Small danger button at the end of the row, to remove the series.
-  deleteButton: {
-    width: 32,
-    height: 30,
-    borderRadius: radius.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: spacing.sm,
-  },
 
   // Bottom sheet for selecting set type or removing the set.
   sheetBackdrop: {

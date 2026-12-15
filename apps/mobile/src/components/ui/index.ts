@@ -71,6 +71,10 @@ export {
 } from './input';
 export { PromptModal, type PromptModalProps } from './prompt-modal';
 export { ReorderSheet, type ReorderItem, type ReorderSheetProps } from './reorder-sheet';
+export {
+  DurationPickerModal,
+  type DurationPickerModalProps,
+} from './duration-picker';
 export { TimePickerModal, type TimePickerModalProps } from './time-picker';
 export {
   CollapsibleSection,

@@ -1,23 +1,19 @@
 import { formatClockTime, formatDuration } from '@lift/shared';
 import { useState } from 'react';
 
-import { Card, Divider, Reveal, TimePickerModal, type ListPickerOption } from '@/components/ui';
+import {
+  Card,
+  Divider,
+  DurationPickerModal,
+  Reveal,
+  TimePickerModal,
+  type ListPickerOption,
+} from '@/components/ui';
 import { Footnote, SettingsPage, settingsStyles } from '@/features/settings/page';
 import { SettingChoice, SettingToggle, SettingValue } from '@/features/settings/rows';
 import { showAlert } from '@/store/dialog';
 import { useSettings, type RestSoundOutput, type SetEntryMode } from '@/store/settings';
 import { spacing } from '@/theme';
-
-/**
- * Rest presets, in seconds.
- *
- * Labelled with `formatDuration` ("1:30") rather than `formatDurationShort`,
- * which writes whole minutes and rendered 60 and 90 as the same "1m" and 120
- * and 150 as the same "2m". Four presets, two labels, and no way to tell from
- * the screen which of each pair was selected. Every other rest control in the
- * app already uses the colon form; this one now agrees with them.
- */
-const REST_PRESETS = [60, 90, 120, 150, 180, 240];
 
 const RPE_PRESETS = [5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10];
 
@@ -90,6 +86,7 @@ export default function WorkoutSettingsScreen() {
   const update = useSettings((state) => state.update);
 
   const [editingTime, setEditingTime] = useState(false);
+  const [editingRest, setEditingRest] = useState(false);
 
   const restOff = !settings.restTimerEnabled;
   /** Both routes that hand the bell to the OS rather than playing it in-app. */
@@ -143,15 +140,12 @@ export default function WorkoutSettingsScreen() {
             onChange={(value) => update('defaultRpe', Number(value))}
           />
           <Divider inset={spacing.lg} />
-          <SettingChoice
+          <SettingValue
             icon="hourglass-outline"
             label="Default rest"
-            options={REST_PRESETS.map((seconds) => ({
-              value: String(seconds),
-              label: formatDuration(seconds),
-            }))}
-            value={String(settings.defaultRestSeconds)}
-            onChange={(value) => update('defaultRestSeconds', Number(value))}
+            value={formatDuration(settings.defaultRestSeconds)}
+            hint="Opens the duration picker"
+            onPress={() => setEditingRest(true)}
           />
           <Divider inset={spacing.lg} />
           <SettingToggle
@@ -318,6 +312,17 @@ export default function WorkoutSettingsScreen() {
           after every session. Saving a session as a new routine is always offered.
         </Footnote>
       </Reveal>
+
+      <DurationPickerModal
+        visible={editingRest}
+        title="Default rest"
+        value={settings.defaultRestSeconds}
+        onCancel={() => setEditingRest(false)}
+        onConfirm={(seconds) => {
+          setEditingRest(false);
+          update('defaultRestSeconds', seconds);
+        }}
+      />
 
       <TimePickerModal
         visible={editingTime}
