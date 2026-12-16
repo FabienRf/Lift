@@ -12,6 +12,7 @@ import { readRest, useTimer } from '@/store/timer';
 import {
   fontSize,
   HIT_SLOP,
+  lineHeight,
   MIN_TOUCH_SIZE,
   PRESS_SCALE_SMALL,
   radius,
@@ -444,7 +445,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  readout: { fontSize: fontSize.display, letterSpacing: -0.6 },
+  readout: { fontSize: fontSize.display, lineHeight: lineHeight.display, letterSpacing: -0.6 },
   adjust: {
     width: ADJUST_SIZE,
     height: ADJUST_SIZE,

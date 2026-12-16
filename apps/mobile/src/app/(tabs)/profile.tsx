@@ -220,6 +220,13 @@ export default function ProfileScreen() {
             title="Plate calculator"
             onPress={() => router.push('/plate-calculator')}
           />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="barbell-outline"
+            tone="category4"
+            title="1RM calculator"
+            onPress={() => router.push('/one-rep-max-calculator')}
+          />
         </Card>
 
         <SectionHeader title="App" />

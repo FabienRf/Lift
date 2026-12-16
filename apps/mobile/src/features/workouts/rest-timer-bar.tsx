@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xs,
   },
-  readout: { fontSize: fontSize.xxxl, letterSpacing: -0.6 },
+  readout: { fontSize: fontSize.xxxl, lineHeight: lineHeight.xxxl, letterSpacing: -0.6 },
   next: {
     height: NEXT_LINE_HEIGHT,
     marginTop: spacing.xs,
