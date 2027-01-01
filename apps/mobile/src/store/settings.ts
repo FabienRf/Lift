@@ -11,9 +11,11 @@ import {
   defaultBarKg,
   DEFAULT_TRAINING_LEVEL,
   USES_BODYWEIGHT,
+  type BarOption,
   type DistanceUnit,
   type MeasurementUnit,
   type OneRepMaxFormula,
+  type PlateSpec,
   type Sex,
   type ThemePreference,
   type TrackingType,
@@ -98,6 +100,12 @@ export interface Settings {
   oneRepMaxFormula: OneRepMaxFormula;
   /** Default barbell weight for the plate calculator, in kg. */
   barWeightKg: number;
+  /** Custom available plates per weight unit, stored in kg. */
+  customPlates: Partial<Record<WeightUnit, PlateSpec[]>>;
+  /** Custom barbell options per weight unit, weights stored in kg. */
+  customBarOptions: Partial<Record<WeightUnit, BarOption[]>>;
+  /** Selected bar option id in the plate calculator. */
+  selectedBarId: string | null;
   /**
    * 0 = Sunday, 1 = Monday. Which column the calendar's grid starts on.
    *
@@ -202,6 +210,9 @@ export const DEFAULT_SETTINGS: Settings = {
   // comparison against one constant rather than against a literal that has to
   // be kept in step with `packages/shared/src/plates.ts` by hand.
   barWeightKg: defaultBarKg('kg'),
+  customPlates: {},
+  customBarOptions: {},
+  selectedBarId: null,
   firstDayOfWeek: 1,
 
   bodyweightKg: null,
@@ -321,7 +332,10 @@ export const useSettings = create<SettingsStore>((set, get) => ({
     if (key === 'weightUnit') {
       const to = value as WeightUnit;
       const from: WeightUnit = to === 'kg' ? 'lb' : 'kg';
-      if (get().barWeightKg === defaultBarKg(from)) patch.barWeightKg = defaultBarKg(to);
+      if (get().barWeightKg === defaultBarKg(from)) {
+        patch.barWeightKg = defaultBarKg(to);
+        patch.selectedBarId = null;
+      }
     }
 
     set(patch as Pick<Settings, typeof key>);
@@ -437,6 +451,9 @@ async function persist(state: Settings): Promise<void> {
     setEntryMode: state.setEntryMode,
     oneRepMaxFormula: state.oneRepMaxFormula,
     barWeightKg: state.barWeightKg,
+    customPlates: state.customPlates,
+    customBarOptions: state.customBarOptions,
+    selectedBarId: state.selectedBarId,
     firstDayOfWeek: state.firstDayOfWeek,
     bodyweightKg: state.bodyweightKg,
     heightCm: state.heightCm,

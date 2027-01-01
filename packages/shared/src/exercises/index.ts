@@ -10,7 +10,7 @@
 
 import { EQUIPMENT, MUSCLE_GROUPS, TRACKING_TYPES } from '../types.ts';
 import type { Equipment, MuscleGroup, TrackingType } from '../types.ts';
-import { ASSET_PREFIXES, EXERCISE_CATALOG, type CatalogEntry } from './catalog.ts';
+import { EXERCISE_CATALOG, type CatalogEntry } from './catalog.ts';
 
 export interface LibraryExercise {
   id: string;
@@ -20,9 +20,9 @@ export interface LibraryExercise {
   secondaryMuscles: MuscleGroup[];
   trackingType: TrackingType;
   isCustom: false;
-  /** Demonstration clip. Null for roughly a third of the catalog. */
+  /** Demonstration clip. Null while remote media URLs are archived in `exo_db.json`. */
   videoUrl: string | null;
-  /** Still frame, and the list thumbnail. Present for ~94% of the catalog. */
+  /** Still frame, and the list thumbnail. Null while remote media URLs are archived in `exo_db.json`. */
   thumbnailUrl: string | null;
 }
 
@@ -36,12 +36,8 @@ export function slugify(name: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-function url(prefix: number, file: string): string | null {
-  return prefix < 0 || !file ? null : `${ASSET_PREFIXES[prefix]}${file}`;
-}
-
 function expand(entry: CatalogEntry): LibraryExercise {
-  const [id, name, equipment, primary, secondary, tracking, vPrefix, vFile, tPrefix, tFile] = entry;
+  const [id, name, equipment, primary, secondary, tracking] = entry;
 
   return {
     id,
@@ -51,8 +47,8 @@ function expand(entry: CatalogEntry): LibraryExercise {
     secondaryMuscles: secondary.map((index) => MUSCLE_GROUPS[index]!),
     trackingType: TRACKING_TYPES[tracking]!,
     isCustom: false,
-    videoUrl: url(vPrefix, vFile),
-    thumbnailUrl: url(tPrefix, tFile),
+    videoUrl: null,
+    thumbnailUrl: null,
   };
 }
 

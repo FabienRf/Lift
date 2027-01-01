@@ -9,7 +9,7 @@ import { Text } from '@/components/ui';
 import { haptics } from '@/features/feedback/haptics';
 import { HIT_SLOP, radius, spacing, useColors } from '@/theme';
 
-import { initialsFor } from './exercise-thumbnail';
+import { initialsFor, isLocalMediaUri } from './exercise-thumbnail';
 import { openYoutubeHowTo, youtubeHowToQuery } from './youtube';
 
 export interface ExerciseMediaProps {
@@ -62,52 +62,28 @@ const MAX_RATIO = 2;
  */
 export function ExerciseMedia({ name, thumbnailUrl, videoUrl, autoplay = false }: ExerciseMediaProps) {
   const colors = useColors();
-  const [playing, setPlaying] = useState(() => Boolean(autoplay && videoUrl));
+  const safeThumbnail = isLocalMediaUri(thumbnailUrl) ? thumbnailUrl : null;
+  const safeVideo = isLocalMediaUri(videoUrl) ? videoUrl : null;
+  const [playing, setPlaying] = useState(() => Boolean(autoplay && safeVideo));
   const [ratio, setRatio] = useState<number | null>(null);
-
-  // Hooks cannot be conditional, so the player is always created and simply
-  // holds a null source until the user asks for the clip.
-  const player = useVideoPlayer(playing && videoUrl ? videoUrl : null, (instance) => {
-    // Short silent demo loops. Looping is the expected behaviour, and there is
-    // no audio track to interrupt whatever the user is listening to.
-    instance.loop = true;
-    instance.muted = true;
-    instance.play();
-  });
-
-  // The clip's shape wins over the still's once it is known: they come from the
-  // same catalog entry and normally agree, but if they don't, the thing on
-  // screen is the one that should be fitted.
-  useEventListener(player, 'sourceLoad', ({ availableVideoTracks }) => {
-    const size = availableVideoTracks[0]?.size;
-    if (size) setRatio(clampRatio(size.width / size.height));
-  });
 
   const frame = [styles.frame, { aspectRatio: ratio ?? FALLBACK_RATIO }];
 
   return (
     <View style={[frame, { backgroundColor: colors.mediaPlate }]}>
-      {playing && videoUrl ? (
-        <VideoView
-          player={player}
-          style={styles.fill}
-          // Still `contain` even though the frame now matches the source. The
-          // two agree to within a pixel of rounding, and `cover` would spend
-          // that pixel cropping the figure's feet.
-          contentFit="contain"
-          nativeControls={false}
-        />
+      {playing && safeVideo ? (
+        <LocalExerciseVideo uri={safeVideo} onRatio={setRatio} />
       ) : (
         <Pressable
-          accessibilityRole={videoUrl ? 'button' : 'image'}
-          accessibilityLabel={videoUrl ? `Play ${name} demonstration` : name}
-          disabled={!videoUrl}
+          accessibilityRole={safeVideo ? 'button' : 'image'}
+          accessibilityLabel={safeVideo ? `Play ${name} demonstration` : name}
+          disabled={!safeVideo}
           onPress={() => setPlaying(true)}
           style={styles.fill}
         >
-          {thumbnailUrl ? (
+          {safeThumbnail ? (
             <Image
-              source={{ uri: thumbnailUrl }}
+              source={{ uri: safeThumbnail }}
               style={styles.fill}
               contentFit="contain"
               cachePolicy="disk"
@@ -128,7 +104,7 @@ export function ExerciseMedia({ name, thumbnailUrl, videoUrl, autoplay = false }
             </View>
           )}
 
-          {videoUrl && (
+          {safeVideo && (
             <View style={styles.playBadge} pointerEvents="none">
               <View style={[styles.playCircle, { backgroundColor: colors.overlay }]}>
                 <Ionicons name="play" size={26} color="#FFFFFF" style={styles.playGlyph} />
@@ -143,6 +119,22 @@ export function ExerciseMedia({ name, thumbnailUrl, videoUrl, autoplay = false }
       <YoutubeHowTo name={name} />
     </View>
   );
+}
+
+/** Mounted only when a local video URI exists and playback was requested. */
+function LocalExerciseVideo({ uri, onRatio }: { uri: string; onRatio: (ratio: number) => void }) {
+  const player = useVideoPlayer(uri, (instance) => {
+    instance.loop = true;
+    instance.muted = true;
+    instance.play();
+  });
+
+  useEventListener(player, 'sourceLoad', ({ availableVideoTracks }) => {
+    const size = availableVideoTracks[0]?.size;
+    if (size) onRatio(clampRatio(size.width / size.height));
+  });
+
+  return <VideoView player={player} style={styles.fill} contentFit="contain" nativeControls={false} />;
 }
 
 /** Compact chip on the artwork: YouTube icon and "How to". */

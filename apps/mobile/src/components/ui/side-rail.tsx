@@ -89,7 +89,7 @@ interface RailGroup {
 const GROUPS: RailGroup[] = [
   {
     items: [
-      { href: '/', label: 'Home', match: ['/'], icon: 'home-outline' },
+      { href: '/home', label: 'Home', match: ['/home'], icon: 'home-outline' },
       {
         href: '/workout',
         label: 'Workout',

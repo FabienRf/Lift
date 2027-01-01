@@ -156,13 +156,102 @@ export default function SettingsScreen() {
         </Card>
       </Reveal>
 
+      <Reveal index={1}>
+        <SectionHeader title="Insights" />
+        <Card padded={false} style={settingsStyles.section}>
+          <ListRow
+            icon="time-outline"
+            tone="accent"
+            title="History"
+            subtitle="Every session, with trends and volume"
+            onPress={() => router.push('/history')}
+          />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="calendar-outline"
+            tone="category1"
+            title="Calendar"
+            subtitle="Which days you trained, month by month"
+            onPress={() => router.push('/calendar')}
+          />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="stats-chart-outline"
+            tone="category2"
+            title="Statistics"
+            subtitle="Muscle distribution, main lifts, monthly reports"
+            onPress={() => router.push('/stats')}
+          />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="trophy-outline"
+            tone="record"
+            title="Personal records"
+            onPress={() => router.push('/records')}
+          />
+        </Card>
+      </Reveal>
+
+      <Reveal index={2}>
+        <SectionHeader title="Library & tools" />
+        <Card padded={false} style={settingsStyles.section}>
+          <ListRow
+            icon="barbell-outline"
+            tone="category0"
+            title="Exercises"
+            onPress={() => router.push('/exercises')}
+          />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="body-outline"
+            tone="category1"
+            title="Body measurements"
+            onPress={() => router.push('/measurements')}
+          />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="calculator-outline"
+            tone="category2"
+            title="Plate calculator"
+            onPress={() => router.push('/plate-calculator')}
+          />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="barbell-outline"
+            tone="category3"
+            title="1RM calculator"
+            onPress={() => router.push('/one-rep-max-calculator')}
+          />
+        </Card>
+      </Reveal>
+
+      <Reveal index={3}>
+        <SectionHeader title="Data" />
+        <Card padded={false} style={settingsStyles.section}>
+          <ListRow
+            icon="cloud-upload-outline"
+            tone="category1"
+            title="Backup & export"
+            onPress={() => router.push('/export')}
+          />
+          <Divider inset={spacing.lg} />
+          <ListRow
+            icon="download-outline"
+            tone="category2"
+            title="Import from another app"
+            subtitle="Hevy, Lyfta, Strong or a Lift backup"
+            onPress={() => router.push('/import')}
+          />
+        </Card>
+      </Reveal>
+
       {/*
        * Reset, last and on its own, for the same reason it always was: every
        * other row on this screen is undone by tapping it again, and this one is
        * not. The subtitle quotes `DEFAULT_SETTINGS` rather than naming the
        * values again, so it cannot drift from what the button does.
        */}
-      <Reveal index={1}>
+      <Reveal index={4}>
         <SectionHeader title="Reset" />
         <Card padded={false} style={settingsStyles.section}>
           <SettingAction

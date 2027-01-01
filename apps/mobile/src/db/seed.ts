@@ -37,7 +37,7 @@ const CATALOG_FINGERPRINT_KEY = 'exercise_catalog_fingerprint';
  */
 const CATALOG_FINGERPRINT = `${EXERCISE_LIBRARY.length}:${
   EXERCISE_LIBRARY[EXERCISE_LIBRARY.length - 1]?.id ?? ''
-}`;
+}:no-media`;
 
 export async function seedExerciseLibrary(): Promise<void> {
   const [meta] = await db

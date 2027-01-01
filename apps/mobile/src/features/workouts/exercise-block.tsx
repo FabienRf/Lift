@@ -2,16 +2,17 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   buildWarmupRamp,
   calculatePlates,
-  defaultPlates,
   DISTANCE_UNITS,
   formatDuration,
   formatWeight,
   isWorkingSet,
   nearestLoadable,
   POSITION_STEP,
+  resolvePlateInventory,
   TRACKING_FIELDS,
   WEIGHT_UNITS,
   type DistanceUnit,
+  type PlateSpec,
   type SetType,
   type Suggestion,
   type SupersetPlacement,
@@ -89,6 +90,7 @@ export interface ExerciseBlockProps {
   onOpenDemo?: () => void;
   progression?: ProgressionInput;
   onAddSet: (type?: SetType) => void;
+  onSelectSet?: (set: WorkoutSet) => void;
   onUpdateSet: (setId: string, patch: Partial<WorkoutSet>) => void;
   onToggleSet: (set: WorkoutSet) => void;
   onDeleteSet: (setId: string) => void;
@@ -145,6 +147,7 @@ export function ExerciseBlock({
   onOpenDemo,
   progression,
   onAddSet,
+  onSelectSet,
   onUpdateSet,
   onToggleSet,
   onDeleteSet,
@@ -161,8 +164,14 @@ export function ExerciseBlock({
   // This exercise's units, which are the app's until the user says otherwise.
   const { weightUnit, distanceUnit } = useExerciseUnits(detail.exercise);
   const barWeightKg = useSettings((state) => state.barWeightKg);
+  const customPlates = useSettings((state) => state.customPlates);
   const defaultRestSeconds = useSettings((state) => state.defaultRestSeconds);
   const restTimerEnabled = useSettings((state) => state.restTimerEnabled);
+
+  const plateInventory = useMemo(
+    () => resolvePlateInventory(weightUnit, customPlates),
+    [weightUnit, customPlates],
+  );
 
   const restSeconds = resolveRestSeconds(detail, defaultRestSeconds);
   // A rest the user chose is stated in the accent; one that is merely the app
@@ -261,8 +270,8 @@ export function ExerciseBlock({
     const next = detail.sets.find((set) => !set.isCompleted);
     if (next?.weightKg == null || next.weightKg <= 0) return null;
 
-    return describePlates(next.weightKg, barWeightKg, weightUnit);
-  }, [detail.exercise.equipment, detail.sets, barWeightKg, weightUnit]);
+    return describePlates(next.weightKg, barWeightKg, weightUnit, plateInventory);
+  }, [detail.exercise.equipment, detail.sets, barWeightKg, weightUnit, plateInventory]);
 
   /*
    * The ramp up to that weight, and the reason there is one tap here instead of
@@ -297,7 +306,7 @@ export function ExerciseBlock({
       workingKg: working.weightKg,
       workingReps: working.reps,
       barKg: barWeightKg,
-      inventory: defaultPlates(weightUnit),
+      inventory: plateInventory,
       trackingType: detail.exercise.trackingType,
       equipment: detail.exercise.equipment,
     });
@@ -306,7 +315,7 @@ export function ExerciseBlock({
     detail.exercise.trackingType,
     detail.sets,
     barWeightKg,
-    weightUnit,
+    plateInventory,
   ]);
 
   /**
@@ -681,6 +690,7 @@ export function ExerciseBlock({
           distanceUnit={distanceUnit}
           previous={previous}
           onChange={(patch) => onUpdateSet(set.id, patch)}
+          onSelect={onSelectSet ? () => onSelectSet(set) : undefined}
           onToggleComplete={() => onToggleSet(set)}
           onDelete={() => onDeleteSet(set.id)}
           onChangeSetType={(setType) => onChangeSetType(set.id, setType)}
@@ -1012,8 +1022,8 @@ function describePlates(
   targetKg: number,
   barKg: number,
   unit: WeightUnit,
+  inventory: readonly PlateSpec[],
 ): { text: string; label: string } | null {
-  const inventory = defaultPlates(unit);
   const show = (kg: number) => formatWeight(kg, unit, { withUnit: false });
   const result = calculatePlates(targetKg, barKg, inventory);
 

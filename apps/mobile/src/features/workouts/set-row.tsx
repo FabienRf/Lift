@@ -86,6 +86,8 @@ export interface SetRowProps {
   isNext?: boolean;
   /** Same-position set from the previous session, shown as a ghost target. */
   previous?: WorkoutSet;
+  /** Called when the user interacts with or taps this set row. */
+  onSelect?: () => void;
   onChange: (patch: Partial<WorkoutSet>) => void;
   /**
    * Resolves `false` when the write was refused or lost, so the row can take
@@ -553,6 +555,7 @@ export const SetRow = memo(function SetRow({
   isPr,
   isNext = false,
   previous,
+  onSelect,
   onChange,
   onToggleComplete,
   onDelete,
@@ -675,6 +678,7 @@ export const SetRow = memo(function SetRow({
   );
 
   const handleCopyPrevious = useCallback(() => {
+    onSelect?.();
     if (!previous) return;
 
     // Only fields this exercise tracks, and only the ones last session actually
@@ -692,7 +696,7 @@ export const SetRow = memo(function SetRow({
 
     haptics.selection();
     onChange(patch);
-  }, [previous, fields, onChange]);
+  }, [previous, fields, onChange, onSelect]);
 
   // A set with nothing in the field it is measured by has nothing to log, and
   // the screen refuses to complete it. Both sides ask the same function rather
@@ -896,6 +900,7 @@ export const SetRow = memo(function SetRow({
           }
           value={text}
           onChangeText={onChangeText}
+          onFocus={onSelect}
           accessibilityLabel={label}
           keyboardType={keyboardType}
           placeholder={placeholder}
@@ -910,6 +915,7 @@ export const SetRow = memo(function SetRow({
           autoFocus
           value={text}
           onChangeText={onChangeText}
+          onFocus={onSelect}
           onBlur={() => setTyping(null)}
           accessibilityLabel={label}
           keyboardType={keyboardType}
@@ -924,8 +930,14 @@ export const SetRow = memo(function SetRow({
         text={text}
         placeholder={placeholder}
         selected={entry.selectedField === field}
-        onPress={() => entry.open(field)}
-        onLongPress={() => setTyping(field)}
+        onPress={() => {
+          onSelect?.();
+          entry.open(field);
+        }}
+        onLongPress={() => {
+          onSelect?.();
+          setTyping(field);
+        }}
         accessibilityLabel={label}
         style={styles.input}
       />
@@ -966,7 +978,8 @@ export const SetRow = memo(function SetRow({
           </Pressable>
         )}
       >
-        <View ref={rowRef} collapsable={false} style={styles.row}>
+        <Pressable accessible={false} onPress={onSelect}>
+          <View ref={rowRef} collapsable={false} style={styles.row}>
           {/*
             The focus plate: the next set to do, outlined.
 
@@ -1195,6 +1208,7 @@ export const SetRow = memo(function SetRow({
             </Animated.View>
           </Pressable>
         </View>
+        </Pressable>
       </ReanimatedSwipeable>
 
       {effort &&

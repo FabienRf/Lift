@@ -9,6 +9,17 @@ export interface PlateSpec {
   weightKg: number;
   /** How many of this plate the user owns *in total*, not per side. */
   count: number;
+  /** True only for manually added plates, which are the only ones deletable. */
+  isCustom?: boolean;
+}
+
+export interface BarOption {
+  id: string;
+  name: string;
+  /** Bar weight, in kilograms (storage unit). */
+  weightKg: number;
+  /** True only for manually added bars, which are the only ones deletable. */
+  isCustom?: boolean;
 }
 
 export interface LoadedPlate {
@@ -52,12 +63,135 @@ export const DEFAULT_PLATES_LB: PlateSpec[] = [
 export const DEFAULT_BAR_KG = 20;
 export const DEFAULT_BAR_LB_IN_KG = 20.4117; // 45 lb
 
+/** Total plates assigned when toggled ON (10 pairs per side). */
+export const ENABLED_PLATE_COUNT = 20;
+
+export const DEFAULT_BAR_OPTIONS_KG: readonly BarOption[] = [
+  { id: 'standard', name: 'Standard', weightKg: 20, isCustom: false },
+  { id: 'short', name: 'Short', weightKg: 15, isCustom: false },
+  { id: 'ez', name: 'EZ Bar', weightKg: 7.5, isCustom: false },
+  { id: 'none', name: 'No bar', weightKg: 0, isCustom: false },
+];
+
+export const DEFAULT_BAR_OPTIONS_LB: readonly BarOption[] = [
+  { id: 'standard', name: 'Standard', weightKg: 20.4117, isCustom: false }, // 45 lb
+  { id: 'short', name: 'Short', weightKg: 15.8757, isCustom: false }, // 35 lb
+  { id: 'ez', name: 'EZ Bar', weightKg: 6.8039, isCustom: false }, // 15 lb
+  { id: 'none', name: 'No bar', weightKg: 0, isCustom: false }, // 0 lb
+];
+
+const WEIGHT_MATCH_TOLERANCE = 0.01;
+
 export function defaultPlates(unit: WeightUnit): PlateSpec[] {
   return unit === 'kg' ? DEFAULT_PLATES_KG : DEFAULT_PLATES_LB;
 }
 
+export function defaultBarOptions(unit: WeightUnit): BarOption[] {
+  return (unit === 'kg' ? DEFAULT_BAR_OPTIONS_KG : DEFAULT_BAR_OPTIONS_LB).map((bar) => ({
+    ...bar,
+  }));
+}
+
 export function defaultBarKg(unit: WeightUnit): number {
   return unit === 'kg' ? DEFAULT_BAR_KG : DEFAULT_BAR_LB_IN_KG;
+}
+
+export function resolvePlateInventory(
+  unit: WeightUnit,
+  custom?: Partial<Record<WeightUnit, PlateSpec[]>>,
+): PlateSpec[] {
+  return custom?.[unit] ?? defaultPlates(unit);
+}
+
+export function resolveBarOptions(
+  unit: WeightUnit,
+  custom?: Partial<Record<WeightUnit, BarOption[]>>,
+): BarOption[] {
+  const configured = custom?.[unit];
+  return configured && configured.length > 0 ? configured : defaultBarOptions(unit);
+}
+
+export function togglePlate(inventory: readonly PlateSpec[], weightKg: number): PlateSpec[] {
+  return inventory
+    .map((plate) =>
+      Math.abs(plate.weightKg - weightKg) < WEIGHT_MATCH_TOLERANCE
+        ? { ...plate, count: plate.count >= 2 ? 0 : ENABLED_PLATE_COUNT }
+        : plate,
+    )
+    .sort((a, b) => b.weightKg - a.weightKg);
+}
+
+export function upsertPlate(
+  inventory: readonly PlateSpec[],
+  weightKg: number,
+  count: number,
+  replaceWeightKg?: number,
+  isCustom?: boolean,
+): PlateSpec[] {
+  if (!Number.isFinite(weightKg) || weightKg <= 0) return [...inventory];
+
+  const replaced =
+    replaceWeightKg !== undefined
+      ? inventory.find((plate) => Math.abs(plate.weightKg - replaceWeightKg) < WEIGHT_MATCH_TOLERANCE)
+      : undefined;
+  const colliding = inventory.find((plate) => Math.abs(plate.weightKg - weightKg) < WEIGHT_MATCH_TOLERANCE);
+
+  const next = inventory.filter((plate) => {
+    if (replaceWeightKg !== undefined && Math.abs(plate.weightKg - replaceWeightKg) < WEIGHT_MATCH_TOLERANCE) {
+      return false;
+    }
+    return Math.abs(plate.weightKg - weightKg) >= WEIGHT_MATCH_TOLERANCE;
+  });
+
+  const resolvedCustom =
+    isCustom !== undefined
+      ? isCustom
+      : replaced !== undefined
+        ? Boolean(replaced.isCustom)
+        : colliding !== undefined
+          ? Boolean(colliding.isCustom)
+          : true;
+
+  next.push({ weightKg, count: Math.max(0, Math.round(count)), isCustom: resolvedCustom });
+  return next.sort((a, b) => b.weightKg - a.weightKg);
+}
+
+export function removePlate(inventory: readonly PlateSpec[], weightKg: number): PlateSpec[] {
+  return inventory.filter(
+    (plate) => !(plate.isCustom && Math.abs(plate.weightKg - weightKg) < WEIGHT_MATCH_TOLERANCE),
+  );
+}
+
+export function upsertBarOption(
+  bars: readonly BarOption[],
+  input: { id?: string; name: string; weightKg: number; isCustom?: boolean },
+): BarOption[] {
+  const name = input.name.trim();
+  if (!name || !Number.isFinite(input.weightKg) || input.weightKg < 0) return [...bars];
+
+  if (input.id !== undefined) {
+    const idx = bars.findIndex((bar) => bar.id === input.id);
+    if (idx !== -1) {
+      const existing = bars[idx]!;
+      return bars.map((bar, i) =>
+        i === idx
+          ? {
+              ...bar,
+              name,
+              weightKg: input.weightKg,
+              isCustom: input.isCustom !== undefined ? input.isCustom : Boolean(existing.isCustom),
+            }
+          : bar,
+      );
+    }
+  }
+
+  const id = input.id ?? `custom-${Date.now()}-${Math.round(input.weightKg * 100)}`;
+  return [...bars, { id, name, weightKg: input.weightKg, isCustom: input.isCustom ?? true }];
+}
+
+export function removeBarOption(bars: readonly BarOption[], id: string): BarOption[] {
+  return bars.filter((bar) => !(bar.isCustom && bar.id === id));
 }
 
 /**

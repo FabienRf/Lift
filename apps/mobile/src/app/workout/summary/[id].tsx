@@ -485,7 +485,7 @@ export default function WorkoutSummaryScreen() {
           title="Done"
           size="lg"
           fullWidth
-          onPress={() => router.replace('/(tabs)')}
+          onPress={() => router.replace('/(tabs)/workout')}
           style={styles.done}
         />
       </ScrollView>

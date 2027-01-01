@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import {
   formatDuration,
+  formatWeight,
   isWorkingSet,
   reorder,
   TRACKING_FIELDS,
@@ -15,8 +16,15 @@ import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, Stack } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated, {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import {
@@ -24,6 +32,7 @@ import {
   Divider,
   EmptyState,
   HeaderAction,
+  PressableScale,
   ReorderSheet,
   Screen,
   Text,
@@ -82,6 +91,7 @@ import {
 import { showSupersetMenu, supersetMap } from '@/features/workouts/superset';
 import type { ProgressionInput } from '@/features/workouts/suggestion';
 import { useWriteGuard } from '@/features/workouts/use-write-guard';
+import { useKeyboardOverlap } from '@/hooks/use-keyboard-overlap';
 import { useReduceMotion } from '@/hooks/use-reduce-motion';
 import { useTicker } from '@/hooks/use-ticker';
 import { showAlert, showConfirm } from '@/store/dialog';
@@ -90,9 +100,10 @@ import { useExercisePicker, usePickedExercises } from '@/store/exercise-picker';
 import { useNoticeRequest } from '@/store/notice-request';
 import { useSettings } from '@/store/settings';
 import { useTimer } from '@/store/timer';
+import { PlateCalculatorModal } from '@/features/plates/plate-calculator-modal';
 import { SetEntryHost } from '@/features/workouts/set-entry/host';
 import { useSetEntry } from '@/features/workouts/set-entry/store';
-import { spacing, timing, useColors } from '@/theme';
+import { radius, spacing, timing, useColors } from '@/theme';
 
 /** This screen's name on the picker's hand-off channel. */
 const PICKER_ADDRESS = 'active-workout';
@@ -179,6 +190,10 @@ export default function ActiveWorkoutScreen() {
    * keyboard are never on screen together.
    */
   const scrollY = useRef(0);
+  const screenBodyRef = useRef<View>(null);
+  const keyboard = useKeyboardOverlap(screenBodyRef);
+  const [selectedSet, setSelectedSet] = useState<{ setId: string; exerciseId: string } | null>(null);
+  const [plateModalOpen, setPlateModalOpen] = useState(false);
   const entryInset = useSetEntry((state) => (state.target ? state.dockHeight : 0));
   useEffect(() => {
     useSetEntry.getState().setScroller((dy) =>
@@ -952,6 +967,31 @@ export default function ActiveWorkoutScreen() {
     (state) => state.restEndsAt !== null || state.restPausedSeconds !== null,
   );
 
+  const activePlateSelection = useMemo(() => {
+    if (!selectedSet) return null;
+    const detail = details.find((entry) => entry.exercise.id === selectedSet.exerciseId);
+    if (!detail || !TRACKING_FIELDS[detail.exercise.trackingType].weight) return null;
+    const set = detail.sets.find((entry) => entry.id === selectedSet.setId);
+    if (!set) return null;
+    const previous = pairedPreviousSet(
+      detail.sets,
+      previousByExercise[detail.exercise.id]?.sets,
+      set,
+    );
+    return {
+      setId: set.id,
+      targetKg: set.weightKg ?? previous?.weightKg ?? null,
+      weightUnit: resolveExerciseUnits(detail.exercise, appUnits).weightUnit,
+    };
+  }, [selectedSet, details, previousByExercise, appUnits]);
+
+  const plateFabBottom =
+    entryInset > 0
+      ? entryInset + spacing.md
+      : resting
+        ? REST_BAR_HEIGHT + Math.max(insets.bottom, keyboard.overlap) + spacing.md
+        : Math.max(insets.bottom, keyboard.overlap) + spacing.lg;
+
   const handleSaveRest = useCallback(
     (seconds: number | null) => {
       const detail = restEditorDetail;
@@ -1115,6 +1155,7 @@ export default function ActiveWorkoutScreen() {
         }}
       />
 
+      <View ref={screenBodyRef} style={styles.body}>
       <SessionStats
         startedAt={workout.startedAt}
         completedSets={completedSets}
@@ -1212,6 +1253,9 @@ export default function ActiveWorkoutScreen() {
                     }),
                   );
                 }}
+                onSelectSet={(set) =>
+                  setSelectedSet({ setId: set.id, exerciseId: detail.exercise.id })
+                }
                 onUpdateSet={handleUpdateSet}
                 onToggleSet={(set) => handleToggleSet(set, detail)}
                 onDeleteSet={(setId) => {
@@ -1389,6 +1433,42 @@ export default function ActiveWorkoutScreen() {
       {/* The docked dial panel and the scrub bubble, over the list and the
           rest bar. Renders nothing while neither is up. */}
       <SetEntryHost />
+
+      {activePlateSelection !== null && !plateModalOpen && (
+        <Animated.View
+          entering={FadeIn.duration(150).reduceMotion(ReduceMotion.System)}
+          exiting={FadeOut.duration(120).reduceMotion(ReduceMotion.System)}
+          style={[styles.plateFabContainer, { bottom: plateFabBottom }]}
+        >
+          <PressableScale
+            onPress={() => {
+              haptics.selection();
+              Keyboard.dismiss();
+              setPlateModalOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Open plate calculator"
+            fill={colors.accent}
+            fillPressed={colors.accent}
+            style={[styles.plateFab, { backgroundColor: colors.accent }]}
+          >
+            <Ionicons name="barbell-outline" size={18} color={colors.textOnAccent} />
+            <Text variant="label" style={{ color: colors.textOnAccent }}>
+              {activePlateSelection.targetKg !== null && activePlateSelection.targetKg > 0
+                ? formatWeight(activePlateSelection.targetKg, activePlateSelection.weightUnit)
+                : 'Plates'}
+            </Text>
+          </PressableScale>
+        </Animated.View>
+      )}
+      </View>
+
+      <PlateCalculatorModal
+        visible={plateModalOpen && activePlateSelection !== null}
+        targetKg={activePlateSelection?.targetKg ?? null}
+        weightUnit={activePlateSelection?.weightUnit ?? settings.weightUnit}
+        onClose={() => setPlateModalOpen(false)}
+      />
 
       <RestTimerSheet
         visible={timerSheetOpen}
@@ -1735,4 +1815,23 @@ const styles = StyleSheet.create({
   // survives a narrow phone and a large text size by shrinking the button it
   // sits in rather than truncating inside it.
   closingPrimary: { flex: 1 },
+  body: { flex: 1 },
+  plateFabContainer: {
+    position: 'absolute',
+    left: spacing.lg,
+    zIndex: 10,
+  },
+  plateFab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minHeight: 44,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.pill,
+    elevation: 4,
+    shadowColor: '#000',
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
 });

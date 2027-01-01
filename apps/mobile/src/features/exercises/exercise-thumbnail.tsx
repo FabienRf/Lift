@@ -27,6 +27,14 @@ export interface ExerciseThumbnailProps {
   style?: ViewStyle;
 }
 
+/**
+ * True only for local URIs. Remote http/https URLs are disabled so missing or
+ * unreachable hosts cannot crash image/video loaders.
+ */
+export function isLocalMediaUri(url?: string | null): url is string {
+  return Boolean(url && !/^https?:\/\//i.test(url));
+}
+
 export function ExerciseThumbnail({
   name,
   url,
@@ -40,7 +48,7 @@ export function ExerciseThumbnail({
     ? colors.accent
     : colors.mediaPlate;
 
-  const isLocalUri = Boolean(url && !/^https?:\/\//i.test(url));
+  const localUrl = isLocalMediaUri(url) ? url : null;
 
   return (
     <View
@@ -50,9 +58,9 @@ export function ExerciseThumbnail({
         style,
       ]}
     >
-      {isLocalUri && !selected ? (
+      {localUrl && !selected ? (
         <Image
-          source={{ uri: url! }}
+          source={{ uri: localUrl }}
           style={styles.image}
           // `contain`, not `cover`: these are full-body figures, and cropping
           // one to a square tile reliably cuts off the head or the barbell.

@@ -1,7 +1,7 @@
-import { Ionicons } from '@expo/vector-icons';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs, router } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { type ColorValue } from 'react-native';
+import { StyleSheet, View, type ColorValue } from 'react-native';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -12,6 +12,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HeaderAction, tabHeaderOptions } from '@/components/ui';
+import { ActiveWorkoutBar } from '@/features/workouts/active-workout-bar';
 import { useOpenSession } from '@/features/workouts/use-open-session';
 import {
   font,
@@ -19,14 +20,12 @@ import {
   spacing,
   spring,
   stroke,
+  TAB_BAR_CONTENT_HEIGHT,
   timing,
   useColors,
   useColumnGutter,
   useLayout,
 } from '@/theme';
-
-/** The bar's own height, before the system navigation area is added to it. */
-const TAB_BAR_CONTENT_HEIGHT = 58;
 
 /** How far a tab icon overshoots before settling when its tab is selected. */
 const ICON_POP_SCALE = 1.14;
@@ -45,17 +44,17 @@ const ICON_POP_SCALE = 1.14;
  * same few frames as the first screen's first paint, which is the last moment
  * to be spending on decoration.
  */
-function TabIcon({
-  name,
-  size,
-  color,
-  focused,
-}: {
-  name: keyof typeof Ionicons.glyphMap;
+type TabIconProps = {
   size: number;
   color: ColorValue;
   focused: boolean;
-}) {
+} & (
+  | { family?: 'ionicons'; name: keyof typeof Ionicons.glyphMap }
+  | { family: 'material'; name: keyof typeof MaterialCommunityIcons.glyphMap }
+);
+
+function TabIcon(props: TabIconProps) {
+  const { size, color, focused } = props;
   const scale = useSharedValue(1);
   const wasFocused = useRef(focused);
 
@@ -75,7 +74,11 @@ function TabIcon({
 
   return (
     <Animated.View style={style}>
-      <Ionicons name={name} size={size} color={color} />
+      {props.family === 'material' ? (
+        <MaterialCommunityIcons name={props.name} size={size} color={color} />
+      ) : (
+        <Ionicons name={props.name} size={size} color={color} />
+      )}
     </Animated.View>
   );
 }
@@ -87,6 +90,8 @@ function columnHeaderStyle(gutter: number) {
     headerRightContainerStyle: { paddingRight: spacing.lg + gutter },
   };
 }
+
+export const unstable_settings = { initialRouteName: 'workout' };
 
 export default function TabLayout() {
   const colors = useColors();
@@ -120,8 +125,10 @@ export default function TabLayout() {
   const columnHeader = columnHeaderStyle(useColumnGutter('column'));
 
   return (
-    <Tabs
-      screenOptions={{
+    <View style={styles.root}>
+      <Tabs
+        initialRouteName="workout"
+        screenOptions={{
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textTertiary,
         /**
@@ -242,7 +249,7 @@ export default function TabLayout() {
         with. `headerTitle` only overrides what the header draws.
       */}
       <Tabs.Screen
-        name="index"
+        name="home"
         options={{
           title: 'Home',
           /*
@@ -350,9 +357,10 @@ export default function TabLayout() {
           tabBarAccessibilityLabel: sessionOpen ? 'Workout, session in progress' : undefined,
           tabBarIcon: ({ color, size, focused }) => (
             <TabIcon
-              name={sessionOpen ? 'play-circle' : 'barbell'}
-              size={sessionOpen ? size + 6 : size + 2}
-              color={sessionOpen ? colors.accent : color}
+              family="material"
+              name="dumbbell"
+              size={size + 2}
+              color={color}
               focused={focused}
             />
           ),
@@ -402,5 +410,11 @@ export default function TabLayout() {
         }}
       />
     </Tabs>
+    <ActiveWorkoutBar />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+});

@@ -87,6 +87,9 @@ export type ContentWidth = keyof typeof contentWidth | 'full';
 /** How wide the desktop navigation rail draws. See `SideRail`. */
 export const RAIL_WIDTH = 248;
 
+/** Height of the bottom tab bar content, excluding system bottom inset. */
+export const TAB_BAR_CONTENT_HEIGHT = 58;
+
 /**
  * The current layout size.
  *

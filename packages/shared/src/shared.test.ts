@@ -15,7 +15,20 @@ import {
 import { EXERCISE_LIBRARY, findDuplicateExerciseIds, scoreExerciseMatch, slugify } from './exercises/index.ts';
 import { isUuid, uuidv7, uuidv7Timestamp } from './ids.ts';
 import * as barrel from './index.ts';
-import { calculatePlates, DEFAULT_PLATES_KG, DEFAULT_PLATES_LB } from './plates.ts';
+import {
+  calculatePlates,
+  defaultBarOptions,
+  DEFAULT_PLATES_KG,
+  DEFAULT_PLATES_LB,
+  ENABLED_PLATE_COUNT,
+  removeBarOption,
+  removePlate,
+  resolveBarOptions,
+  resolvePlateInventory,
+  togglePlate,
+  upsertBarOption,
+  upsertPlate,
+} from './plates.ts';
 import { TRACKING_TYPES, USES_BODYWEIGHT } from './types.ts';
 import {
   formatDuration,
@@ -373,6 +386,78 @@ describe('calculatePlates', () => {
     const result = calculatePlates(target, barKg, DEFAULT_PLATES_LB);
     assert.ok(result.exact, `expected loadable, short by ${result.remainderKg}`);
     assert.ok(Math.abs(result.achievedKg - target) < 1e-6);
+  });
+
+  it('resolves, toggles, and updates custom plate inventories and bar options', () => {
+    const kgBars = defaultBarOptions('kg');
+    assert.deepEqual(
+      kgBars.map((b) => [b.id, b.weightKg, b.isCustom]),
+      [
+        ['standard', 20, false],
+        ['short', 15, false],
+        ['ez', 7.5, false],
+        ['none', 0, false],
+      ],
+    );
+    assert.equal(defaultBarOptions('lb').length, 4);
+    assert.equal(resolvePlateInventory('kg'), DEFAULT_PLATES_KG);
+    assert.deepEqual(resolveBarOptions('kg'), kgBars);
+    assert.deepEqual(resolveBarOptions('kg', { kg: [] }), kgBars);
+
+    // Toggle flips count between 0 and ENABLED_PLATE_COUNT while preserving isCustom.
+    const toggledOff = togglePlate([{ weightKg: 20, count: 4, isCustom: false }], 20);
+    assert.deepEqual(toggledOff, [{ weightKg: 20, count: 0, isCustom: false }]);
+    const toggledOn = togglePlate(toggledOff, 20);
+    assert.deepEqual(toggledOn, [{ weightKg: 20, count: ENABLED_PLATE_COUNT, isCustom: false }]);
+
+    // Adding a plate marks it custom; editing preserves the existing isCustom flag.
+    const addedPlate = upsertPlate([{ weightKg: 20, count: 4, isCustom: false }], 12.5, 2);
+    assert.deepEqual(addedPlate, [
+      { weightKg: 20, count: 4, isCustom: false },
+      { weightKg: 12.5, count: 2, isCustom: true },
+    ]);
+
+    const editedBuiltIn = upsertPlate(addedPlate, 22, 6, 20);
+    assert.deepEqual(editedBuiltIn, [
+      { weightKg: 22, count: 6, isCustom: false },
+      { weightKg: 12.5, count: 2, isCustom: true },
+    ]);
+
+    const editedCustom = upsertPlate(editedBuiltIn, 15, 6, 12.5);
+    assert.deepEqual(editedCustom, [
+      { weightKg: 22, count: 6, isCustom: false },
+      { weightKg: 15, count: 6, isCustom: true },
+    ]);
+
+    // removePlate refuses built-in plates and removes custom plates.
+    assert.deepEqual(removePlate(editedCustom, 22), editedCustom);
+    assert.deepEqual(removePlate(editedCustom, 15), [{ weightKg: 22, count: 6, isCustom: false }]);
+
+    const customInventory = upsertPlate([{ weightKg: 20, count: 2, isCustom: false }], 5, 4);
+    assert.deepEqual(resolvePlateInventory('kg', { kg: customInventory }), customInventory);
+    assert.equal(calculatePlates(70, 20, customInventory).exact, true);
+    assert.deepEqual(
+      calculatePlates(70, 20, customInventory).plates.map((p) => [p.weightKg, p.perSide]),
+      [
+        [20, 1],
+        [5, 1],
+      ],
+    );
+
+    // Bar options: add custom, edit built-in & custom preserving isCustom, refuse deleting built-in.
+    const withLegPress = upsertBarOption(kgBars, { id: 'leg-press', name: 'Leg press', weightKg: 75 });
+    assert.equal(withLegPress.length, 5);
+    assert.deepEqual(withLegPress[4], { id: 'leg-press', name: 'Leg press', weightKg: 75, isCustom: true });
+
+    const editedStandard = upsertBarOption(withLegPress, { id: 'standard', name: 'Olympic', weightKg: 20 });
+    assert.deepEqual(editedStandard[0], { id: 'standard', name: 'Olympic', weightKg: 20, isCustom: false });
+
+    const editedLegPress = upsertBarOption(editedStandard, { id: 'leg-press', name: 'Hack squat', weightKg: 50 });
+    assert.deepEqual(editedLegPress[4], { id: 'leg-press', name: 'Hack squat', weightKg: 50, isCustom: true });
+
+    assert.equal(removeBarOption(editedLegPress, 'standard').length, 5);
+    assert.equal(removeBarOption(editedLegPress, 'leg-press').length, 4);
+    assert.deepEqual(resolveBarOptions('kg', { kg: [withLegPress[4]!] }), [withLegPress[4]!]);
   });
 });
 

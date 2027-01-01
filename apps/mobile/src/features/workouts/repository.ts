@@ -22,7 +22,7 @@ import {
   type SetType,
   type TrackingType,
 } from '@lift/shared';
-import { and, desc, eq, inArray, isNull, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, isNotNull, lt, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { touch, trackDelete, trackUpsert, trackUpsertCoalesced } from '@/db/mutations';
@@ -1631,4 +1631,97 @@ function serializeSet<T extends { id: string; updatedAt: number; completedAt: Da
     ...row,
     completedAt: row.completedAt?.getTime() ?? null,
   };
+}
+
+export interface WorkoutFeedExercise {
+  id: string;
+  name: string;
+  thumbnailUrl: string | null;
+  setCount: number;
+}
+
+export interface WorkoutFeedItem {
+  id: string;
+  name: string;
+  startedAt: Date;
+  durationSeconds: number | null;
+  totalVolumeKg: number;
+  totalSets: number;
+  prCount: number;
+  exercises: WorkoutFeedExercise[];
+}
+
+export async function listWorkoutFeed(limit: number, offset = 0): Promise<WorkoutFeedItem[]> {
+  const rows = await db
+    .select({
+      id: workouts.id,
+      name: workouts.name,
+      startedAt: workouts.startedAt,
+      durationSeconds: workouts.durationSeconds,
+      totalVolumeKg: workouts.totalVolumeKg,
+      totalSets: workouts.totalSets,
+      prCount: workouts.prCount,
+    })
+    .from(workouts)
+    .where(and(isNotNull(workouts.finishedAt), isNull(workouts.deletedAt)))
+    .orderBy(desc(workouts.startedAt))
+    .limit(limit)
+    .offset(offset);
+
+  if (rows.length === 0) return [];
+
+  const workoutIds = rows.map((row) => row.id);
+
+  const linkRows = await db
+    .select({
+      linkId: workoutExercises.id,
+      workoutId: workoutExercises.workoutId,
+      exerciseId: exercises.id,
+      name: exercises.name,
+      thumbnailUrl: exercises.thumbnailUrl,
+    })
+    .from(workoutExercises)
+    .innerJoin(exercises, eq(workoutExercises.exerciseId, exercises.id))
+    .where(and(inArray(workoutExercises.workoutId, workoutIds), isNull(workoutExercises.deletedAt)))
+    .orderBy(asc(workoutExercises.position));
+
+  const linkIds = linkRows.map((link) => link.linkId);
+  const countsByLink = new Map<string, { completed: number; total: number }>();
+
+  if (linkIds.length > 0) {
+    const setRows = await db
+      .select({
+        workoutExerciseId: workoutSets.workoutExerciseId,
+        isCompleted: workoutSets.isCompleted,
+      })
+      .from(workoutSets)
+      .where(and(inArray(workoutSets.workoutExerciseId, linkIds), isNull(workoutSets.deletedAt)));
+
+    for (const set of setRows) {
+      const counts = countsByLink.get(set.workoutExerciseId) ?? { completed: 0, total: 0 };
+      counts.total += 1;
+      if (set.isCompleted) counts.completed += 1;
+      countsByLink.set(set.workoutExerciseId, counts);
+    }
+  }
+
+  const exercisesByWorkout = new Map<string, WorkoutFeedExercise[]>();
+  for (const link of linkRows) {
+    const counts = countsByLink.get(link.linkId);
+    const setCount = counts ? (counts.completed > 0 ? counts.completed : counts.total) : 0;
+    const item: WorkoutFeedExercise = {
+      id: link.linkId,
+      name: link.name,
+      thumbnailUrl: link.thumbnailUrl,
+      setCount,
+    };
+    const list = exercisesByWorkout.get(link.workoutId);
+    if (list) list.push(item);
+    else exercisesByWorkout.set(link.workoutId, [item]);
+  }
+
+  return rows.map((row) => ({
+    ...row,
+    exercises: exercisesByWorkout.get(row.id) ?? [],
+  }));
 }
